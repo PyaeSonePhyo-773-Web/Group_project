@@ -1,0 +1,1418 @@
+<!DOCTYPE html>
+
+<html lang="ja">
+<head>
+<script src="lang.js"></script>
+<style>body{visibility:hidden;}</style>
+<script>
+  fetch('../api/auth.php?action=me')
+    .then(r => r.json())
+    .then(data => {
+      if (!data.user) {
+        window.location.href = 'home.html';
+      } else {
+        document.body.style.visibility = 'visible';
+      }
+    })
+    .catch(() => { window.location.href = 'home.html'; });
+</script>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>FridgeChef — Recipes</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@300;400;600;700&amp;family=Poppins:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="receipe.css" rel="stylesheet"/>
+<style>
+  :root {
+    --green:#16a34a; --green-dk:#15803d; --amber:#f59e0b;
+    --red:#ef4444; --forest:#1C3A2B; --cream:#FBF7F0;
+    --warm:#E8956D; --gray:#f1f5f9; --muted:#64748b;
+  }
+
+  .page-wrap { max-width:1100px; margin:0 auto; padding:0 2rem; }
+
+  .section-head { text-align:center; margin-bottom:2rem; }
+  .section-head h2 { font-family:'Fraunces',serif; font-size:2rem; color:var(--forest); margin-bottom:.4rem; }
+  .section-head p  { color:var(--muted); font-size:.92rem; }
+
+  /* ── FRIDGE SECTION ─────────────────────── */
+  .fridge-section { background:var(--cream); padding:3rem 0 2.5rem; border-bottom:1px solid rgba(28,58,43,.1); }
+
+  .add-row { display:flex; gap:.75rem; max-width:640px; margin:0 auto 2rem; flex-wrap:wrap; }
+  .add-row input, .add-row select {
+    padding:.75rem 1rem; border:1.5px solid #dde; border-radius:10px;
+    font-size:.9rem; font-family:'Poppins',sans-serif; outline:none; background:white;
+    transition:border .2s;
+  }
+  .add-row input:focus, .add-row select:focus { border-color:var(--green); }
+  .add-row .ing-name { flex:2; min-width:140px; }
+  .add-row .ing-qty  { flex:.7; min-width:70px; }
+  .add-row .ing-unit { flex:.9; min-width:85px; }
+
+  .btn-green {
+    padding:.75rem 1.4rem; background:var(--green); color:white; border:none;
+    border-radius:10px; font-size:.9rem; font-weight:600; font-family:'Poppins',sans-serif;
+    cursor:pointer; transition:.2s; white-space:nowrap;
+  }
+  .btn-green:hover { background:var(--green-dk); }
+
+  /* ── FRIDGE STATUS (meal-plan style) ─────── */
+  --green-dark: #3B6D11;
+  --green-bg:   #EAF3DE;
+  --amber-dark: #854F0B;
+  --amber-bg:   #FAEEDA;
+  --red-bg:     #FCEBEB;
+  --red-dark:   #A32D2D;
+
+  /* ── FRIDGE STAT CARDS ── */
+  .fridge-summary {
+    display:flex;
+    flex-direction:row;
+    gap:12px;
+    margin-bottom:1.4rem;
+    max-width:700px;
+    margin-left:auto;
+    margin-right:auto;
+  }
+  .fsumm { flex:1; }
+  .fsumm {
+    border-radius:12px; padding:1rem; text-align:center; transition:.2s;
+  }
+  .fsumm:hover { transform:translateY(-2px); }
+  .fsumm-num { font-size:1.6rem; font-weight:500; line-height:1; margin-bottom:.3rem; }
+  .fsumm-lbl { font-size:.75rem; }
+  .fsumm.ok   { background:#EAF3DE; border:0.5px solid #C0DD97; }
+  .fsumm.low  { background:#FAEEDA; border:0.5px solid #FAC775; }
+  .fsumm.miss { background:#FCEBEB; border:0.5px solid #F7C1C1; }
+  .fsumm.ok   .fsumm-num { color:#3B6D11; }
+  .fsumm.low  .fsumm-num { color:#854F0B; }
+  .fsumm.miss .fsumm-num { color:#A32D2D; }
+  .fsumm.ok   .fsumm-lbl { color:#3B6D11; }
+  .fsumm.low  .fsumm-lbl { color:#854F0B; }
+  .fsumm.miss .fsumm-lbl { color:#A32D2D; }
+
+  /* sections */
+  .fridge-sections { display:flex; flex-direction:column; gap:1rem; max-width:700px; margin:0 auto; }
+  .fridge-section-block { background:white; border-radius:14px; overflow:hidden; box-shadow:0 2px 10px rgba(0,0,0,.06); }
+  .fridge-section-header {
+    display:flex; align-items:center; gap:.6rem; padding:.65rem 1rem;
+    font-size:.75rem; font-weight:700; text-transform:uppercase; letter-spacing:.07em;
+  }
+  .fsh-ok   { background:#EAF3DE; color:#3B6D11; }
+  .fsh-low  { background:#FAEEDA; color:#854F0B; }
+  .fsh-miss { background:#FCEBEB; color:#A32D2D; }
+  .fsh-dot  { width:8px; height:8px; border-radius:50%; flex-shrink:0; }
+  .fsh-ok   .fsh-dot { background:#3B6D11; }
+  .fsh-low  .fsh-dot { background:#854F0B; }
+  .fsh-miss .fsh-dot { background:#A32D2D; }
+
+  .fridge-ing-list { display:flex; flex-direction:column; }
+  .fridge-ing-row {
+    display:flex; align-items:center; justify-content:space-between;
+    padding:.6rem 1rem; border-bottom:1px solid #f8fafc; font-size:.85rem;
+  }
+  .fridge-ing-row:last-child { border-bottom:none; }
+  .fridge-ing-left { display:flex; align-items:center; gap:.5rem; }
+  .fridge-ing-emoji { font-size:1rem; }
+  .fridge-ing-name  { font-weight:500; color:#1e293b; }
+  .fridge-ing-actions { display:flex; align-items:center; gap:.5rem; }
+
+  .ing-status-pill {
+    font-size:.66rem; font-weight:600; padding:2px 8px; border-radius:10px; white-space:nowrap;
+  }
+  .ip-ok   { background:#EAF3DE; color:#3B6D11; }
+  .ip-low  { background:#FAEEDA; color:#854F0B; }
+  .ip-miss { background:#FCEBEB; color:#A32D2D; }
+
+  .cycle-btn {
+    background:none; border:1px solid #e2e8f0; border-radius:6px;
+    font-size:.7rem; color:var(--muted); cursor:pointer; padding:2px 6px;
+    font-family:'Poppins',sans-serif; transition:.2s;
+  }
+  .cycle-btn:hover { border-color:var(--forest); color:var(--forest); }
+
+  .tdel { background:none; border:none; color:#cbd5e1; cursor:pointer; font-size:.9rem; padding:0; transition:.2s; }
+  .tdel:hover { color:var(--red); }
+
+  .ing-legend {
+    display:flex; gap:10px; padding:.6rem 1rem;
+    border-top:1px solid #f1f5f9; flex-wrap:wrap;
+  }
+  .leg { display:flex; align-items:center; gap:5px; font-size:.7rem; color:var(--muted); }
+  .leg-dot { width:7px; height:7px; border-radius:50%; flex-shrink:0; }
+
+  .fridge-empty { color:var(--muted); font-size:.88rem; }
+
+  /* ── ADD ANIMATION ──────────────────────── */
+  @keyframes popIn {
+    0%   { transform:scale(0) translateY(10px); opacity:0; }
+    70%  { transform:scale(1.08) translateY(-2px); opacity:1; }
+    100% { transform:scale(1) translateY(0); opacity:1; }
+  }
+  .fridge-ing-row.pop-in { animation:popIn .4s cubic-bezier(.175,.885,.32,1.275) both; }
+
+  @keyframes fadeOut {
+    to { opacity:0; transform:scale(.85); }
+  }
+  .fridge-ing-row.fade-out { animation:fadeOut .25s ease forwards; }
+
+  /* ── SEARCH SECTION ─────────────────────── */
+  .search-section { padding:3rem 0 2rem; background:white; }
+
+  .search-row { display:flex; gap:.75rem; max-width:660px; margin:0 auto 1rem; }
+  .search-row input {
+    flex:1; padding:.9rem 1.2rem; border:1.5px solid #dde; border-radius:12px;
+    font-size:1rem; font-family:'Poppins',sans-serif; outline:none; transition:border .2s;
+  }
+  .search-row input:focus { border-color:var(--forest); }
+  .btn-dark {
+    padding:.9rem 1.4rem; background:var(--forest); color:white; border:none;
+    border-radius:12px; font-size:.9rem; font-weight:600; font-family:'Poppins',sans-serif;
+    cursor:pointer; transition:.2s;
+  }
+  .btn-dark:hover { opacity:.85; }
+
+  .btn-amber {
+    display:block; margin:.2rem auto 0; padding:.75rem 2.2rem;
+    background:var(--amber); color:white; border:none; border-radius:12px;
+    font-size:.95rem; font-weight:600; font-family:'Poppins',sans-serif; cursor:pointer; transition:.2s;
+  }
+  .btn-amber:hover { background:#d97706; }
+
+  .search-hint { text-align:center; color:var(--muted); font-size:.8rem; margin-top:.8rem; }
+
+  /* ── RESULTS ────────────────────────────── */
+  .results-section { padding:2.5rem 0 4rem; background:var(--gray); min-height:280px; }
+
+  .results-grid {
+    display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:1.4rem;
+  }
+
+  .rcard {
+    background:white; border-radius:18px; overflow:hidden;
+    box-shadow:0 4px 16px rgba(0,0,0,.07); cursor:pointer;
+    transition:transform .2s, box-shadow .2s; position:relative;
+  }
+  .rcard:hover { transform:translateY(-5px); box-shadow:0 12px 32px rgba(0,0,0,.13); }
+
+  .rcard img { width:100%; height:160px; object-fit:cover; display:block; }
+  .rcard .rcard-body { padding:1rem 1.1rem 1.2rem; }
+  .rcard .rcard-title { font-size:.98rem; font-weight:700; color:var(--forest); margin-bottom:.4rem; line-height:1.3; }
+  .rcard .rcard-meta  { font-size:.76rem; color:var(--muted); display:flex; flex-wrap:wrap; gap:.35rem; margin-bottom:.65rem; }
+  .rcard .rcard-meta span { background:var(--gray); padding:.18rem .5rem; border-radius:50px; }
+
+  .match-badge {
+    font-size:.76rem; font-weight:700; padding:.22rem .65rem;
+    border-radius:50px; display:inline-block; margin-bottom:.4rem;
+  }
+  .match-badge.full  { background:#dcfce7; color:#15803d; }
+  .match-badge.high  { background:#fef3c7; color:#b45309; }
+  .match-badge.partial { background:#fee2e2; color:#b91c1c; }
+
+  .btn-plan-quick {
+    position:absolute; top:.8rem; right:.8rem;
+    background:var(--forest); color:white; border:none; border-radius:8px;
+    padding:.28rem .65rem; font-size:.7rem; font-weight:600;
+    font-family:'Poppins',sans-serif; cursor:pointer; transition:.2s;
+  }
+  .btn-plan-quick:hover { background:var(--green); }
+
+  .no-results { text-align:center; padding:3rem; color:var(--muted); grid-column:1/-1; }
+
+  .loading-spinner {
+    text-align:center; padding:3rem; color:var(--muted); font-size:.95rem; grid-column:1/-1;
+  }
+  .spinner { display:inline-block; width:28px; height:28px; border:3px solid #dde; border-top-color:var(--green); border-radius:50%; animation:spin .7s linear infinite; margin-bottom:.5rem; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+
+  /* ── RECIPE DETAIL MODAL ────────────────── */
+  .modal-ov {
+    display:none; position:fixed; inset:0; background:rgba(0,0,0,.55);
+    z-index:900; overflow-y:auto; padding:2rem 1rem;
+  }
+  .modal-ov.open { display:block; }
+  .modal-box {
+    background:white; max-width:640px; margin:0 auto;
+    border-radius:20px; overflow:hidden; position:relative;
+  }
+  .modal-img { width:100%; height:220px; object-fit:cover; display:block; }
+  .modal-body { padding:1.8rem 2rem 2rem; }
+  .modal-close {
+    position:absolute; top:1rem; right:1.2rem; background:rgba(0,0,0,.4);
+    color:white; border:none; border-radius:50%; width:32px; height:32px;
+    font-size:1rem; cursor:pointer; display:flex; align-items:center; justify-content:center;
+  }
+  .modal-body h2 { font-family:'Fraunces',serif; color:var(--forest); margin-bottom:.5rem; font-size:1.5rem; }
+  .modal-tags { display:flex; flex-wrap:wrap; gap:.4rem; margin-bottom:1.2rem; }
+  .modal-tags span { background:var(--gray); padding:.22rem .65rem; border-radius:50px; font-size:.76rem; color:var(--muted); }
+  .modal-body h3 { font-size:1rem; color:var(--forest); margin:1.2rem 0 .6rem; }
+  .modal-body ul, .modal-body ol { padding-left:1.3rem; }
+  .modal-body li { margin-bottom:.45rem; font-size:.88rem; line-height:1.65; }
+  .modal-source { font-size:.75rem; color:var(--muted); margin-top:1rem; }
+  .modal-source a { color:var(--green); }
+
+  .btn-add-plan {
+    width:100%; padding:.9rem; background:var(--green); color:white; border:none;
+    border-radius:12px; font-size:1rem; font-weight:600; font-family:'Poppins',sans-serif;
+    cursor:pointer; transition:.2s; margin-top:1.5rem;
+  }
+  .btn-add-plan:hover { background:var(--green-dk); }
+
+  /* ── I COOKED THIS BUTTON ────────────────── */
+  .btn-cooked {
+    width:100%; padding:.9rem; background:#854F0B; color:white; border:none;
+    border-radius:12px; font-size:1rem; font-weight:600; font-family:'Poppins',sans-serif;
+    cursor:pointer; transition:.2s; margin-top:.7rem;
+    display:flex; align-items:center; justify-content:center; gap:.5rem;
+  }
+  .btn-cooked:hover { background:#633806; }
+  .btn-cooked:disabled { background:#94a3b8; cursor:not-allowed; }
+
+  /* ── COOKED UPDATE ANIMATION ─────────────── */
+  @keyframes ingredientUpdate {
+    0%   { background:transparent; }
+    30%  { background:#FAEEDA; }
+    100% { background:transparent; }
+  }
+  @keyframes ingredientMiss {
+    0%   { background:transparent; }
+    30%  { background:#FCEBEB; }
+    100% { background:transparent; }
+  }
+  .update-flash-low  { animation:ingredientUpdate .8s ease; }
+  .update-flash-miss { animation:ingredientMiss .8s ease; }
+
+  /* ── PLAN MODAL ──────────────────────────── */
+  .plan-ov {
+    display:none; position:fixed; inset:0; background:rgba(0,0,0,.55);
+    z-index:1000; align-items:center; justify-content:center;
+  }
+  .plan-ov.open { display:flex; }
+  .plan-box { background:white; border-radius:18px; padding:2rem; width:360px; max-width:95vw; }
+  .plan-box h3 { font-family:'Fraunces',serif; color:var(--forest); margin-bottom:1.2rem; }
+  .plan-box select {
+    width:100%; padding:.7rem 1rem; border:1.5px solid #dde; border-radius:10px;
+    font-family:'Poppins',sans-serif; font-size:.9rem; margin-bottom:.75rem; outline:none;
+  }
+  .plan-box select:focus { border-color:var(--green); }
+  .plan-btns { display:flex; gap:.75rem; margin-top:.5rem; }
+  .plan-btns button {
+    flex:1; padding:.75rem; border:none; border-radius:10px;
+    font-family:'Poppins',sans-serif; font-weight:600; font-size:.9rem; cursor:pointer; transition:.2s;
+  }
+  .btn-confirm { background:var(--green); color:white; }
+  .btn-confirm:hover { background:var(--green-dk); }
+  .btn-cancel-p { background:#f1f5f9; color:var(--muted); }
+
+  /* ── TOAST ───────────────────────────────── */
+  .toast {
+    position:fixed; bottom:2rem; left:50%;
+    transform:translateX(-50%) translateY(80px);
+    background:var(--forest); color:white; padding:.75rem 1.6rem;
+    border-radius:50px; font-size:.87rem; font-weight:500;
+    z-index:9999; transition:transform .3s; pointer-events:none;
+  }
+  .toast.show { transform:translateX(-50%) translateY(0); }
+
+
+  /* ── MOBILE NAVIGATION & PHONE LAYOUT ── */
+  html, body { max-width:100%; overflow-x:hidden; }
+  .logo { text-decoration:none; flex-shrink:0; }
+  .hamburger {
+    display:none; border:0; background:transparent; color:var(--forest);
+    font-size:1.65rem; line-height:1; cursor:pointer; padding:.25rem;
+  }
+
+  @media (max-width:760px) {
+    nav {
+      padding:.8rem 1rem; gap:.65rem; width:100%;
+      position:sticky; top:0;
+    }
+    .logo { font-size:1.15rem; }
+    .hamburger { display:block; order:2; margin-left:auto; }
+    .nav-btn {
+      order:3; max-width:110px; padding:.45rem .7rem;
+      white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+      font-size:.75rem; flex-shrink:1;
+    }
+    .nav-links {
+      display:none; position:absolute; top:100%; left:0; right:0; width:100%;
+      flex-direction:column; gap:0; background:var(--cream);
+      border-top:1px solid rgba(28,58,43,.1);
+      border-bottom:1px solid rgba(28,58,43,.1);
+      box-shadow:0 8px 28px rgba(28,58,43,.12); z-index:100;
+    }
+    .nav-links.show { display:flex; }
+    .nav-links li, .nav-links a { width:100%; }
+    .nav-links a { padding:.9rem 1rem; border-radius:0; }
+
+    .page-wrap { width:100%; max-width:100%; padding:0 1rem; }
+    .fridge-section, .search-section, .results-section { width:100%; }
+    .fridge-section { padding:2rem 0 1.8rem; }
+    .search-section { padding:2rem 0 1.5rem; }
+    .results-section { padding:1.8rem 0 3rem; }
+    .section-head { margin-bottom:1.35rem; }
+    .section-head h2 { font-size:1.7rem; }
+    .section-head p { font-size:.84rem; line-height:1.6; }
+
+    .add-row {
+      display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+      gap:.7rem; width:100%; max-width:100%; margin-bottom:1.4rem;
+    }
+    .add-row .ing-name { grid-column:1 / -1; min-width:0; width:100%; }
+    .add-row .ing-qty, .add-row .ing-unit { min-width:0; width:100%; }
+    .add-row .btn-green { grid-column:1 / -1; width:100%; }
+    .add-row input, .add-row select { min-width:0; width:100%; }
+
+    .fridge-summary {
+      display:grid; grid-template-columns:repeat(3,minmax(0,1fr));
+      width:100%; max-width:100%; gap:.55rem;
+    }
+    .fsumm { min-width:0; padding:.85rem .35rem; }
+    .fsumm-num { font-size:1.4rem; }
+    .fsumm-lbl { font-size:.66rem; line-height:1.3; }
+    .fridge-sections { width:100%; max-width:100%; }
+    .fridge-ing-row { gap:.5rem; padding:.65rem .75rem; }
+    .fridge-ing-left { min-width:0; }
+    .fridge-ing-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .fridge-ing-actions { flex-shrink:0; gap:.35rem; }
+
+    .search-row { flex-direction:column; width:100%; max-width:100%; }
+    .search-row input, .search-row .btn-dark { width:100%; }
+    .btn-amber { width:100%; padding:.8rem 1rem; }
+    .results-grid { grid-template-columns:1fr; gap:1rem; }
+    .modal-box { width:calc(100% - 1rem); margin:.5rem auto; }
+    footer { padding:1.3rem 1rem; justify-content:center; text-align:center; }
+  }
+
+  @media (max-width:420px) {
+    nav { gap:.45rem; }
+    .nav-btn { max-width:82px; font-size:0; padding:.45rem .6rem; }
+    .nav-btn::first-letter { font-size:.9rem; }
+    .fridge-summary { gap:.4rem; }
+    .fsumm { padding:.75rem .2rem; }
+    .fsumm-lbl { font-size:.6rem; }
+    .fridge-ing-row { align-items:flex-start; }
+    .ing-status-pill { display:none; }
+  }
+
+
+
+/* ===== MODERN RECIPE PAGE UPGRADE ===== */
+body{background:#f7f3ec;overflow-x:hidden;}
+nav{background:rgba(20,46,34,.9);border-bottom:1px solid rgba(255,255,255,.12);box-shadow:0 10px 30px rgba(15,35,26,.12);}
+nav .logo{color:#fff}.nav-links a{color:rgba(255,255,255,.72)}.nav-links a:hover,.nav-links .active a{color:#fff;background:rgba(255,255,255,.12)}
+.recipe-hero{position:relative;min-height:68vh;display:flex;align-items:center;overflow:hidden;color:#fff;isolation:isolate;}
+.recipe-hero video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-3;}
+.recipe-hero::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(10,32,23,.9) 0%,rgba(10,32,23,.62) 52%,rgba(10,32,23,.2) 100%);z-index:-2;}
+.recipe-hero::after{content:"";position:absolute;inset:auto 0 0;height:160px;background:linear-gradient(transparent,#f7f3ec);z-index:-1;}
+.recipe-hero-inner{width:min(1180px,calc(100% - 3rem));margin:auto;padding:7rem 0 9rem;}
+.recipe-kicker{display:inline-flex;align-items:center;gap:.55rem;padding:.5rem .85rem;border:1px solid rgba(255,255,255,.28);border-radius:999px;background:rgba(255,255,255,.1);backdrop-filter:blur(14px);font-size:.78rem;text-transform:uppercase;letter-spacing:.12em;margin-bottom:1.25rem;}
+.recipe-hero h1{font-family:'Fraunces',serif;font-size:clamp(3.3rem,7vw,6.8rem);line-height:.94;max-width:760px;letter-spacing:-.045em;margin-bottom:1.25rem;}
+.recipe-hero p{max-width:600px;font-size:1.05rem;line-height:1.8;color:rgba(255,255,255,.78);}
+.hero-actions{display:flex;gap:.8rem;flex-wrap:wrap;margin-top:1.8rem}.hero-actions a{padding:.85rem 1.25rem;border-radius:999px;text-decoration:none;font-weight:600;font-size:.88rem}.hero-primary{background:#e8956d;color:#fff}.hero-secondary{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);color:#fff;backdrop-filter:blur(12px)}
+.fridge-section,.search-section,.results-section{position:relative}.fridge-section{background:transparent;padding-top:1rem}.fridge-section .page-wrap,.search-section .page-wrap{background:rgba(255,255,255,.74);border:1px solid rgba(28,58,43,.1);box-shadow:0 24px 70px rgba(28,58,43,.09);border-radius:30px;padding:3rem;backdrop-filter:blur(18px)}
+.search-section{background:#f7f3ec;padding-top:1rem}.results-section{background:linear-gradient(180deg,#f7f3ec,#edf3ec)}
+.section-head h2{font-size:clamp(2rem,4vw,3.2rem);letter-spacing:-.03em}.section-head p{font-size:.98rem;line-height:1.7}
+.add-row,.search-row{background:#fff;padding:.55rem;border:1px solid rgba(28,58,43,.09);border-radius:18px;box-shadow:0 12px 35px rgba(28,58,43,.08)}
+.add-row input,.add-row select,.search-row input{border:0;background:#f7f8f5}.btn-green,.btn-dark,.btn-amber{box-shadow:0 10px 24px rgba(28,58,43,.14)}
+.fsumm,.fridge-section-block,.rcard{box-shadow:0 14px 36px rgba(28,58,43,.08);border:1px solid rgba(28,58,43,.07)}
+.rcard{border-radius:24px}.rcard img{height:190px}.rcard .rcard-body{padding:1.25rem}.rcard .rcard-title{font-family:'Fraunces',serif;font-size:1.2rem}
+.modal-box{border-radius:28px;box-shadow:0 30px 90px rgba(0,0,0,.3)}
+@media(max-width:760px){.recipe-hero{min-height:72vh}.recipe-hero-inner{width:min(100% - 2rem,1180px);padding:6rem 0 7rem}.recipe-hero h1{font-size:3.7rem}.recipe-hero p{font-size:.93rem}.fridge-section .page-wrap,.search-section .page-wrap{padding:1.4rem;border-radius:22px}.hero-actions a{width:100%;text-align:center}.add-row,.search-row{padding:.45rem}}
+
+
+/* ===== JAPANESE MODERN SECTION REFRESH ===== */
+.fridge-section,.search-section{padding:4.5rem 1.5rem;overflow:hidden;}
+.fridge-section::before,.search-section::before{content:"";position:absolute;width:420px;height:420px;border-radius:50%;filter:blur(1px);pointer-events:none;opacity:.55;}
+.fridge-section::before{right:-170px;top:40px;background:radial-gradient(circle,rgba(232,149,109,.22),transparent 67%);}
+.search-section::before{left:-170px;bottom:-120px;background:radial-gradient(circle,rgba(76,139,101,.2),transparent 67%);}
+.fridge-section .page-wrap,.search-section .page-wrap{position:relative;isolation:isolate;overflow:hidden;}
+.fridge-section .page-wrap::after,.search-section .page-wrap::after{content:"";position:absolute;inset:0;background:linear-gradient(135deg,rgba(255,255,255,.88),rgba(255,255,255,.55));z-index:-2;}
+.fridge-section .page-wrap::before,.search-section .page-wrap::before{content:"";position:absolute;width:220px;height:220px;border-radius:50%;right:-90px;top:-100px;background:linear-gradient(135deg,rgba(232,149,109,.18),rgba(243,190,106,.08));z-index:-1;}
+.section-head{max-width:820px;margin:0 auto 2.25rem;text-align:center;}
+.section-head h2{display:inline-flex;align-items:center;justify-content:center;gap:.75rem;color:var(--forest);font-size:clamp(2.35rem,5vw,4.4rem);line-height:1.05;margin-bottom:.9rem;text-shadow:0 12px 35px rgba(28,58,43,.08);}
+.section-head p{color:#6b7c91;font-size:1.03rem;}
+.add-row,.search-row{max-width:980px;margin-left:auto;margin-right:auto;border-radius:22px;padding:.75rem;background:rgba(255,255,255,.9);box-shadow:0 20px 55px rgba(28,58,43,.11);}
+.add-row input,.add-row select,.search-row input{min-height:64px;border-radius:16px;padding:0 1.25rem;font-size:1rem;}
+.btn-green,.btn-dark{min-height:64px;border-radius:16px;padding:0 1.65rem;font-size:1rem;font-weight:700;}
+.btn-green{background:linear-gradient(135deg,#1fae54,#119846);}
+.btn-dark{background:linear-gradient(135deg,#446657,#294c3d);}
+.btn-amber{display:block;margin:1.35rem auto 0;min-width:280px;border-radius:18px;padding:1rem 1.6rem;background:linear-gradient(135deg,#f5a10d,#ec8900);font-size:1rem;}
+.fridge-grid,.fridge-summary{max-width:1180px;margin-left:auto;margin-right:auto;}
+.fridge-empty,.no-results{display:block;text-align:center;padding:1.4rem 1rem;color:#73829a;font-size:1rem;}
+.search-hint{text-align:center;margin-top:1.2rem;color:#73829a;}
+@media(max-width:760px){
+  .fridge-section,.search-section{padding:2.8rem 1rem;}
+  .section-head h2{font-size:2.35rem;}
+  .fridge-section .page-wrap,.search-section .page-wrap{padding:1.35rem 1rem 1.6rem;}
+  .add-row input,.add-row select,.search-row input,.btn-green,.btn-dark{min-height:54px;}
+  .btn-amber{min-width:0;width:100%;}
+  nav .nav-links{background:#fbf7ef!important;border-top:1px solid rgba(28,58,43,.12)!important;border-bottom:1px solid rgba(28,58,43,.12)!important;}
+  nav .nav-links a{color:#1c3a2b!important;background:transparent!important;font-weight:700;}
+  nav .nav-links a:hover,nav .nav-links .active a{color:#d96f43!important;background:rgba(28,58,43,.07)!important;}
+}
+
+
+
+/* ===== TITLE + SECTION ANIMATIONS ===== */
+.animated-section-title{
+  position:relative;
+  display:inline-block!important;
+  padding:0 .15em .28em;
+  background:linear-gradient(105deg,#173f2c 0%,#2f6d4c 45%,#173f2c 80%);
+  background-size:220% auto;
+  -webkit-background-clip:text;
+  background-clip:text;
+  color:transparent!important;
+  animation:titleShimmer 5s ease-in-out infinite;
+}
+.animated-section-title::after{
+  content:"";
+  position:absolute;
+  left:12%;
+  right:12%;
+  bottom:0;
+  height:4px;
+  border-radius:999px;
+  background:linear-gradient(90deg,transparent,#e8956d,#f5b65c,transparent);
+  transform:scaleX(.35);
+  transform-origin:center;
+  animation:titleUnderline 2.8s ease-in-out infinite;
+}
+.section-head.is-visible .animated-section-title{
+  animation:titleEntrance .85s cubic-bezier(.2,.8,.2,1) both, titleShimmer 5s 1s ease-in-out infinite;
+}
+.fridge-section .page-wrap,.search-section .page-wrap{
+  transition:transform .45s ease,box-shadow .45s ease,border-color .45s ease;
+}
+.fridge-section .page-wrap:hover,.search-section .page-wrap:hover{
+  transform:translateY(-6px);
+  box-shadow:0 32px 85px rgba(28,58,43,.15);
+  border-color:rgba(232,149,109,.28);
+}
+.add-row,.search-row{
+  transition:transform .35s ease,box-shadow .35s ease;
+}
+.add-row:focus-within,.search-row:focus-within{
+  transform:translateY(-3px) scale(1.006);
+  box-shadow:0 25px 65px rgba(28,58,43,.16);
+}
+.btn-green,.btn-dark,.btn-amber{
+  position:relative;
+  overflow:hidden;
+  transition:transform .25s ease,box-shadow .25s ease,filter .25s ease;
+}
+.btn-green::before,.btn-dark::before,.btn-amber::before{
+  content:"";
+  position:absolute;
+  inset:0;
+  transform:translateX(-125%);
+  background:linear-gradient(100deg,transparent,rgba(255,255,255,.35),transparent);
+  transition:transform .65s ease;
+}
+.btn-green:hover,.btn-dark:hover,.btn-amber:hover{
+  transform:translateY(-3px);
+  filter:saturate(1.08);
+}
+.btn-green:hover::before,.btn-dark:hover::before,.btn-amber:hover::before{
+  transform:translateX(125%);
+}
+@keyframes titleEntrance{
+  0%{opacity:0;transform:translateY(30px) scale(.94);letter-spacing:.08em;filter:blur(7px)}
+  100%{opacity:1;transform:translateY(0) scale(1);letter-spacing:-.03em;filter:blur(0)}
+}
+@keyframes titleShimmer{
+  0%,100%{background-position:0% center}
+  50%{background-position:100% center}
+}
+@keyframes titleUnderline{
+  0%,100%{transform:scaleX(.32);opacity:.55}
+  50%{transform:scaleX(1);opacity:1}
+}
+@media(max-width:760px){
+  .animated-section-title{padding-bottom:.22em}
+  .animated-section-title::after{height:3px}
+  .fridge-section .page-wrap:hover,.search-section .page-wrap:hover{transform:none}
+}
+@media(prefers-reduced-motion:reduce){
+  .animated-section-title,.animated-section-title::after,.section-head.is-visible .animated-section-title{animation:none!important}
+  .fridge-section .page-wrap,.search-section .page-wrap,.add-row,.search-row,.btn-green,.btn-dark,.btn-amber{transition:none!important}
+}
+
+</style>
+<link href="scroll-effects.css" rel="stylesheet"/>
+
+<style id="premium-fridge-v4">
+.fridge-summary{gap:18px!important;max-width:1050px!important;margin-bottom:2rem!important}
+.fsumm{position:relative;overflow:hidden;text-align:left!important;padding:1.45rem 1.55rem!important;border-radius:18px!important;background:rgba(255,255,255,.9)!important;border:1px solid rgba(20,59,44,.1)!important;box-shadow:0 16px 42px rgba(20,59,44,.07);transition:transform .35s,box-shadow .35s!important}
+.fsumm::before{content:"";position:absolute;left:0;top:0;width:4px;height:100%;background:currentColor;opacity:.8}
+.fsumm::after{content:"";position:absolute;width:90px;height:90px;border-radius:50%;right:-35px;top:-45px;background:currentColor;opacity:.045}
+.fsumm:hover{transform:translateY(-7px)!important;box-shadow:0 24px 55px rgba(20,59,44,.12)}
+.fsumm-num{font-size:2.25rem!important;font-family:'Fraunces',serif;font-weight:600!important;letter-spacing:-.04em}
+.fsumm-lbl{font-size:.78rem!important;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.fridge-sections{max-width:1050px!important;gap:1rem!important}
+.fridge-section-block{border-radius:18px!important;border:1px solid rgba(20,59,44,.09);box-shadow:0 18px 48px rgba(20,59,44,.07)!important;background:rgba(255,255,255,.92)!important}
+.fridge-section-header{padding:1rem 1.25rem!important;background:transparent!important;border-bottom:1px solid rgba(20,59,44,.08);font-size:.78rem!important}
+.fridge-ing-row{padding:1rem 1.25rem!important;transition:background .25s,transform .25s}
+.fridge-ing-row:hover{background:#f7f9f5;transform:translateX(4px)}
+.fridge-ing-emoji{
+  width:42px;
+  height:42px;
+  flex:0 0 42px;
+  display:grid;
+  place-items:center;
+  border-radius:14px;
+  background:linear-gradient(145deg,rgba(20,62,45,.10),rgba(20,62,45,.035));
+  border:1px solid rgba(20,62,45,.12);
+  color:#173f31;
+  font-family:'DM Sans',sans-serif;
+  font-size:.78rem!important;
+  font-weight:800;
+  letter-spacing:.04em;
+  text-transform:uppercase;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 8px 20px rgba(20,62,45,.07);
+  transition:transform .28s ease,box-shadow .28s ease,background .28s ease;
+}
+.fridge-ing-row:hover .fridge-ing-emoji{
+  transform:translateY(-2px) scale(1.04);
+  background:linear-gradient(145deg,rgba(20,62,45,.15),rgba(20,62,45,.055));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.95),0 12px 26px rgba(20,62,45,.12);
+}
+.fridge-ing-row::before{
+  content:'';
+  position:absolute;
+  inset:0;
+  border-radius:inherit;
+  background:linear-gradient(110deg,transparent 20%,rgba(255,255,255,.7) 48%,transparent 72%);
+  transform:translateX(-120%);
+  transition:transform .65s ease;
+  pointer-events:none;
+}
+.fridge-ing-row:hover::before{transform:translateX(120%)}
+.fridge-ing-row{position:relative;overflow:hidden}
+.fridge-ing-name{font-weight:650!important}
+.ing-status-pill{padding:.35rem .7rem!important;border-radius:999px!important;font-size:.68rem!important}
+.cycle-btn,.tdel{width:30px;height:30px;display:grid;place-items:center;border-radius:9px!important}
+.ing-legend{padding:1rem 1.25rem!important;gap:18px!important}
+.leg{font-size:.75rem!important}
+.btn-amber{position:relative;overflow:hidden;display:flex!important;align-items:center;justify-content:center;gap:.85rem;min-width:320px!important;padding:1rem 2rem!important;border-radius:14px!important;background:#173f30!important;box-shadow:0 14px 35px rgba(23,63,48,.22)!important;letter-spacing:.02em;transition:transform .35s,box-shadow .35s!important}
+.btn-amber::after{content:"";position:absolute;inset:-2px;transform:translateX(-120%) skewX(-18deg);background:linear-gradient(90deg,transparent,rgba(255,255,255,.25),transparent);transition:transform .75s ease}
+.btn-amber:hover{background:#173f30!important;transform:translateY(-5px)!important;box-shadow:0 22px 48px rgba(23,63,48,.3)!important}
+.btn-amber:hover::after{transform:translateX(120%) skewX(-18deg)}
+.btn-arrow{font-size:1.2rem;transition:transform .3s}.btn-amber:hover .btn-arrow{transform:translateX(5px)}
+@keyframes statRise{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+.fsumm{animation:statRise .65s cubic-bezier(.2,.8,.2,1) both}.fsumm:nth-child(2){animation-delay:.08s}.fsumm:nth-child(3){animation-delay:.16s}
+@media(max-width:700px){.fridge-summary{gap:10px!important}.fsumm{padding:1rem!important}.fsumm-num{font-size:1.75rem!important}.btn-amber{min-width:0!important;width:100%!important}}
+@media(prefers-reduced-motion:reduce){.fsumm,.btn-amber,.fridge-ing-row{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<!-- NAV -->
+<nav>
+<a class="logo" href="home.html">Fridge<span>Chef</span></a>
+<button aria-controls="recipeNavLinks" aria-expanded="false" aria-label="Open navigation menu" class="hamburger" onclick="toggleRecipeMenu(this)" type="button">☰</button>
+<ul class="nav-links" id="recipeNavLinks">
+<li><a href="home.html">ホーム</a></li>
+<li class="active"><a href="#">レシピ</a></li>
+<li><a href="meal-plan.html">食事プラン</a></li>
+<li><a href="shopping_list.html">買い物リスト</a></li>
+</ul>
+<button class="nav-btn" id="nav-user-btn">👤 ...</button>
+</nav>
+<section class="recipe-hero">
+<video autoplay="" loop="" muted="" playsinline="" poster="">
+<source src="images/recipe.mp4" type="video/mp4"/>
+</video>
+<div class="recipe-hero-inner">
+<div class="recipe-kicker">今ある食材から、新しいアイデアを</div>
+<h1>もっと賢く料理。<br/>無駄をもっと少なく。</h1>
+<p>冷蔵庫の食材を美味しい料理に変え、新しいレシピを見つけ、すべてを落ち着いた使いやすい画面で計画できます。</p>
+<div class="hero-actions">
+<a class="hero-primary" href="#my-fridge">冷蔵庫を見る</a>
+<a class="hero-secondary" href="#recipe-search">レシピを探す</a>
+</div>
+</div>
+</section>
+<!-- ══════════════════════════════════════ -->
+<!--  SECTION 1 — MY FRIDGE               -->
+<!-- ══════════════════════════════════════ -->
+<section class="fridge-section" id="my-fridge">
+<div class="page-wrap">
+<div class="section-head">
+<h2 class="animated-section-title">マイ冷蔵庫</h2>
+<p>購入した食材を追加し、「冷蔵庫と照合」で今すぐ作れるレシピを探しましょう</p>
+</div>
+<div class="add-row">
+<input class="ing-name" data-lang-ph="ing_placeholder" id="ing-name" placeholder="食材（例：鶏肉）" type="text"/>
+<input class="ing-qty" data-lang-ph="qty_placeholder" id="ing-qty" min="1" placeholder="数量" type="number"/>
+<select class="ing-unit" id="ing-unit">
+<option value="pcs">個</option>
+<option value="g">g</option>
+<option value="kg">kg</option>
+<option value="ml">ml</option>
+<option value="L">L</option>
+<option value="cups">カップ</option>
+<option value="tbsp">大さじ</option>
+<option value="tsp">小さじ</option>
+<option value="pack">パック</option>
+</select>
+<button class="btn-green" data-lang="add_btn" onclick="addIngredient()">＋追加</button>
+</div>
+<div class="fridge-summary" id="fridge-summary"></div>
+<div class="fridge-grid" id="fridge-grid">
+<span class="fridge-empty">冷蔵庫の情報を読み込んでいます…</span>
+</div>
+</div>
+</section>
+<!-- ══════════════════════════════════════ -->
+<!--  SECTION 2 — SEARCH                  -->
+<!-- ══════════════════════════════════════ -->
+<section class="search-section" id="recipe-search">
+<div class="page-wrap">
+<div class="section-head">
+<h2 class="animated-section-title">レシピを検索</h2>
+<p>TheMealDBの豊富なレシピを検索したり、冷蔵庫の食材と照合したりできます</p>
+</div>
+<div class="search-row">
+<input data-lang-ph="search_placeholder" id="search-input" onkeydown="if(event.key==='Enter') searchByName()" placeholder="レシピを検索…（例：パスタ、寿司、カレー）" type="text"/>
+<button class="btn-dark" data-lang="recipes_search_btn" onclick="searchByName()">検索</button>
+</div>
+<button class="btn-amber" data-lang="recipes_match_btn" onclick="matchMyFridge()">冷蔵庫と照合 <span class="btn-arrow">→</span></button>
+<p class="search-hint" id="search-hint">料理名や食材名を入力してください（例：チキン、パスタ、寿司）</p>
+</div>
+</section>
+<!-- ══════════════════════════════════════ -->
+<!--  SECTION 3 — RESULTS                 -->
+<!-- ══════════════════════════════════════ -->
+<section class="results-section">
+<div class="page-wrap">
+<div class="results-grid" id="results-grid">
+<div class="no-results">🍽️ 上でレシピを検索するか、「冷蔵庫と照合」を押して始めましょう！</div>
+</div>
+</div>
+</section>
+<!-- RECIPE DETAIL MODAL -->
+<div class="modal-ov" id="recipe-modal">
+<div class="modal-box">
+<button class="modal-close" onclick="closeRecipeModal()">✕</button>
+<img alt="" class="modal-img" id="modal-img" src=""/>
+<div class="modal-body">
+<div id="modal-content"></div>
+<!-- FRIDGE CHECK SECTION -->
+<div id="fridge-check" style="display:none; margin-top:1.4rem;">
+<h3 style="font-size:1rem; color:var(--forest); margin-bottom:.8rem;">🛒 必要なもの</h3>
+<div id="fridge-check-body"></div>
+<button class="btn-add-plan" id="btn-add-missing" onclick="addMissingToShoppingList()" style="background:var(--amber); margin-top:.8rem; display:none;">
+          🛒 Add Missing Items to Shopping List
+        </button>
+</div>
+<button class="btn-add-plan" onclick="openPlanModal()" style="margin-top:.8rem;">+ 食事プランに追加</button>
+<button class="btn-cooked" id="btn-cooked" onclick="iCookedThis()">
+        🍳 I cooked this! — Update my fridge
+      </button>
+</div>
+</div>
+</div>
+<!-- ADD TO PLAN MODAL -->
+<div class="plan-ov" id="plan-modal">
+<div class="plan-box">
+<h3>📅 食事プランに追加</h3>
+<select id="plan-day">
+<option value="">曜日を選択…</option>
+<option>Mon</option><option>Tue</option><option>Wed</option>
+<option>Thu</option><option>Fri</option><option>Sat</option><option>Sun</option>
+</select>
+<select id="plan-slot">
+<option value="">食事を選択…</option>
+<option>朝食</option><option>昼食</option><option>夕食</option>
+</select>
+<div class="plan-btns">
+<button class="btn-cancel-p" onclick="closePlanModal()">キャンセル</button>
+<button class="btn-confirm" onclick="confirmAddToPlan()">追加 ✓</button>
+</div>
+</div>
+</div>
+<footer>
+<div class="footer-logo">Fridge<span>Chef</span></div>
+<div class="footer-copy">© 2026 FridgeChef. All rights reserved.</div>
+</footer>
+<div class="toast" id="toast"></div>
+<script>
+
+function toggleRecipeMenu(button) {
+  const navLinks = document.getElementById('recipeNavLinks');
+  const isOpen = navLinks.classList.toggle('show');
+  button.setAttribute('aria-expanded', String(isOpen));
+  button.textContent = isOpen ? '✕' : '☰';
+}
+
+document.querySelectorAll('#recipeNavLinks a').forEach(link => {
+  link.addEventListener('click', () => {
+    const navLinks = document.getElementById('recipeNavLinks');
+    const button = document.querySelector('.hamburger');
+    navLinks.classList.remove('show');
+    button.setAttribute('aria-expanded', 'false');
+    button.textContent = '☰';
+  });
+});
+
+// ═══════════════════════════════════════════════
+//  GLOBALS
+// ═══════════════════════════════════════════════
+const MEALDB = 'https://www.themealdb.com/api/json/v1/1';
+let fridgeItems    = [];
+let activeMeal     = null; // full meal object for modal / plan
+
+// ═══════════════════════════════════════════════
+//  INIT
+// ═══════════════════════════════════════════════
+window.addEventListener('DOMContentLoaded', () => {
+  loadFridge();
+  loadUserNav();
+});
+
+function loadUserNav() {
+  fetch('../api/auth.php?action=me')
+    .then(r => r.json())
+    .then(d => { if (d.user) document.getElementById('nav-user-btn').textContent = '👤 ' + d.user.name; });
+}
+
+// ═══════════════════════════════════════════════
+//  FRIDGE
+// ═══════════════════════════════════════════════
+function loadFridge() {
+  fetch('../api/fridge.php?type=fridge')
+    .then(r => r.json())
+    .then(d => { fridgeItems = d.fridge || []; renderFridge(); })
+    .catch(() => showToast('Could not load fridge'));
+}
+
+// Get translated status label
+function statusLabel(status) {
+  if (typeof t === 'function') {
+    if (status === 'ok')   return t('in_stock');
+    if (status === 'low')  return t('running_low');
+    if (status === 'miss') return t('out_of_stock');
+  }
+  if (status === 'ok')   return '在庫あり';
+  if (status === 'low')  return '残りわずか';
+  return '在庫なし';
+}
+
+function ingredientBadge(name) {
+  const clean = String(name || '').replace(/\s*\(.*\)/, '').trim();
+  if (!clean) return 'IN';
+
+  const words = clean.split(/\s+/).filter(Boolean);
+  if (words.length >= 2) {
+    return (words[0][0] + words[1][0]).toUpperCase();
+  }
+
+  const ascii = clean.match(/[A-Za-z0-9]/g);
+  if (ascii && ascii.length) {
+    return clean.slice(0, 2).toUpperCase();
+  }
+
+  return clean.slice(0, 1);
+}
+
+function renderFridge() {
+  const grid    = document.getElementById('fridge-grid');
+  const summary = document.getElementById('fridge-summary');
+
+  if (!fridgeItems.length) {
+    grid.innerHTML = '<span class="fridge-empty">冷蔵庫は空です。上のフォームから食材を追加してください。</span>';
+    summary.innerHTML = '';
+    return;
+  }
+
+  const okItems   = fridgeItems.filter(i => i.status === 'ok');
+  const lowItems  = fridgeItems.filter(i => i.status === 'low');
+  const missItems = fridgeItems.filter(i => i.status === 'miss');
+
+  // Summary pills
+  summary.style.cssText = 'display:flex; flex-direction:row; gap:12px; margin-bottom:1.4rem;';
+  summary.innerHTML = `
+    <div class="fsumm ok" style="flex:1; min-width:0;">
+      <div class="fsumm-num">${okItems.length}</div>
+      <div class="fsumm-lbl">${statusLabel('ok')}</div>
+    </div>
+    <div class="fsumm low" style="flex:1; min-width:0;">
+      <div class="fsumm-num">${lowItems.length}</div>
+      <div class="fsumm-lbl">${statusLabel('low')}</div>
+    </div>
+    <div class="fsumm miss" style="flex:1; min-width:0;">
+      <div class="fsumm-num">${missItems.length}</div>
+      <div class="fsumm-lbl">${statusLabel('miss')}</div>
+    </div>
+  `;
+
+  // Build section HTML
+  function sectionHTML(items, cls, label, dot) {
+    if (!items.length) return '';
+    return `
+      <div class="fridge-section-block">
+        <div class="fridge-section-header ${cls}">
+          <div class="fsh-dot"></div> ${label} (${items.length})
+        </div>
+        <div class="fridge-ing-list">
+          ${items.map(item => `
+            <div class="fridge-ing-row" id="row-${item.id}">
+              <div class="fridge-ing-left">
+                <span class="fridge-ing-emoji" aria-hidden="true">${ingredientBadge(item.name)}</span>
+                <span class="fridge-ing-name">${item.name}</span>
+              </div>
+              <div class="fridge-ing-actions">
+                <span class="ing-status-pill ip-${item.status}">
+                  ${statusLabel(item.status)}
+                </span>
+                <button class="cycle-btn" onclick="cycleStatus(${item.id},'${item.status}')" title="状態を変更">↻</button>
+                <button class="tdel" onclick="deleteIng(${item.id})" title="削除">✕</button>
+              </div>
+            </div>`).join('')}
+        </div>
+      </div>`;
+  }
+
+  grid.innerHTML = `
+    <div class="fridge-sections">
+      ${sectionHTML(okItems,   'fsh-ok',   statusLabel('ok'),   '#3B6D11')}
+      ${sectionHTML(lowItems,  'fsh-low',  statusLabel('low'),  '#854F0B')}
+      ${sectionHTML(missItems, 'fsh-miss', statusLabel('miss'), '#A32D2D')}
+      <div class="ing-legend">
+        <div class="leg"><div class="leg-dot" style="background:#3B6D11"></div>在庫あり</div>
+        <div class="leg"><div class="leg-dot" style="background:#854F0B"></div>残りわずか</div>
+        <div class="leg"><div class="leg-dot" style="background:#A32D2D"></div>在庫なし</div>
+      </div>
+    </div>`;
+}
+
+function addIngredient() {
+  const nameEl = document.getElementById('ing-name');
+  const qtyEl  = document.getElementById('ing-qty');
+  const unitEl = document.getElementById('ing-unit');
+  const name   = nameEl.value.trim();
+  const qty    = qtyEl.value.trim();
+  const unit   = unitEl.value;
+
+  if (!name) { showToast('食材名を入力してください'); return; }
+
+  const emoji       = guessEmoji(name);
+  const displayName = qty ? `${name} (${qty} ${unit})` : name;
+
+  fetch('../api/fridge.php', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ action:'add_item', emoji, name:displayName, status:'ok' })
+  })
+  .then(r => r.json())
+  .then(d => {
+    if (d.success) {
+      nameEl.value=''; qtyEl.value='';
+      showToast(`✅ ${name} added to fridge!`);
+      // animate add button
+      const btn = document.querySelector('.btn-green');
+      btn.textContent = '✓ 追加済み';
+      btn.style.background = '#15803d';
+      setTimeout(() => { btn.textContent = '+ 追加'; btn.style.background = ''; }, 1500);
+      // reload and animate new item
+      fetch('../api/fridge.php?type=fridge')
+        .then(r => r.json())
+        .then(data => {
+          const prev = fridgeItems.map(i => i.id);
+          fridgeItems = data.fridge || [];
+          renderFridge();
+          // find new item and animate it
+          const newItem = fridgeItems.find(i => !prev.includes(i.id));
+          if (newItem) {
+            const row = document.getElementById('row-' + newItem.id);
+            if (row) { row.classList.add('pop-in'); }
+          }
+        });
+    } else showToast(d.error || 'Could not add ingredient');
+  });
+}
+
+function cycleStatus(id, current) {
+  const next = {ok:'low', low:'miss', miss:'ok'};
+  const ns   = next[current];
+  fetch('../api/fridge.php', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ action:'update_status', id, status:ns })
+  })
+  .then(r => r.json())
+  .then(d => {
+    if (d.success) {
+      const it = fridgeItems.find(i => i.id == id);
+      if (it) it.status = ns;
+      renderFridge();
+      // flash the moved row
+      const row = document.getElementById('row-' + id);
+      if (row) { row.classList.add('pop-in'); }
+    }
+  });
+}
+
+function deleteIng(id) {
+  fetch('../api/fridge.php', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ action:'delete_item', id })
+  })
+  .then(r => r.json())
+  .then(d => { if (d.success) { fridgeItems=fridgeItems.filter(i=>i.id!=id); renderFridge(); showToast('Removed'); } });
+}
+
+function guessEmoji() {
+  return '';
+}
+
+// ═══════════════════════════════════════════════
+//  SEARCH — TheMealDB
+// ═══════════════════════════════════════════════
+function searchByName() {
+  const q = document.getElementById('search-input').value.trim();
+  if (!q) { showToast('Please type a recipe name to search'); return; }
+
+  showLoading();
+  document.getElementById('search-hint').textContent = `Searching for "${q}"...`;
+
+  fetch(`${MEALDB}/search.php?s=${encodeURIComponent(q)}`)
+    .then(r => r.json())
+    .then(d => {
+      const meals = d.meals || [];
+      if (!meals.length) {
+        // Try ingredient search as fallback
+        return fetch(`${MEALDB}/filter.php?i=${encodeURIComponent(q)}`)
+          .then(r => r.json())
+          .then(d2 => {
+            const ids = (d2.meals || []).slice(0, 12);
+            if (!ids.length) { renderCards([], null, q); return; }
+            // Fetch full details for each
+            return Promise.all(ids.map(m =>
+              fetch(`${MEALDB}/lookup.php?i=${m.idMeal}`).then(r=>r.json()).then(x=>x.meals?.[0])
+            )).then(full => renderCards(full.filter(Boolean), null, q));
+          });
+      }
+      renderCards(meals, null, q);
+      document.getElementById('search-hint').textContent = `Found ${meals.length} recipe(s) for "${q}"`;
+    })
+    .catch(() => {
+      showToast('Could not reach TheMealDB. Check your internet connection.');
+      document.getElementById('search-hint').textContent = '検索に失敗しました。通信環境を確認してください';
+    });
+}
+
+function matchMyFridge() {
+  const available = fridgeItems
+    .filter(i => i.status !== 'miss')
+    .map(i => i.name.toLowerCase().replace(/\s*\(.*\)/, '').trim());
+
+  if (!available.length) {
+    showToast('Add ingredients to your fridge first! 🛒');
+    return;
+  }
+
+  showLoading();
+  document.getElementById('search-hint').textContent = `Matching ${available.length} fridge ingredients...`;
+  document.getElementById('search-input').value = '';
+
+  // Search TheMealDB for each fridge ingredient, collect unique meals
+  const uniqueMeals = new Map();
+
+  Promise.all(
+    available.slice(0, 6).map(ing =>   // limit to 6 to avoid too many requests
+      fetch(`${MEALDB}/filter.php?i=${encodeURIComponent(ing)}`)
+        .then(r => r.json())
+        .then(d => d.meals || [])
+        .catch(() => [])
+    )
+  )
+  .then(async results => {
+    // Collect all unique meal IDs and which ingredients matched
+    const ingredientMatches = new Map(); // idMeal -> Set of matched ingredients
+
+    results.forEach((meals, idx) => {
+      const ing = available[idx];
+      meals.forEach(m => {
+        if (!ingredientMatches.has(m.idMeal)) ingredientMatches.set(m.idMeal, new Set());
+        ingredientMatches.get(m.idMeal).add(ing);
+      });
+    });
+
+    // Sort by most matched ingredients, take top 12
+    const sorted = [...ingredientMatches.entries()]
+      .sort((a,b) => b[1].size - a[1].size)
+      .slice(0, 12);
+
+    if (!sorted.length) {
+      renderCards([], null, null);
+      document.getElementById('search-hint').textContent = '一致するレシピがありません。食材を追加してみてください';
+      return;
+    }
+
+    // Fetch full details
+    const full = await Promise.all(
+      sorted.map(([id]) =>
+        fetch(`${MEALDB}/lookup.php?i=${id}`).then(r=>r.json()).then(x=>x.meals?.[0])
+      )
+    );
+
+    const validMeals = full.filter(Boolean);
+    const scores = sorted.map(([id, ings], i) => ({
+      id, matched: ings.size, matchedList: [...ings]
+    }));
+
+    renderCards(validMeals, scores, null);
+    document.getElementById('search-hint').textContent =
+      `🥦 Found ${validMeals.length} recipes matching your fridge!`;
+  })
+  .catch(() => showToast('Something went wrong. Check your internet.'));
+}
+
+// ═══════════════════════════════════════════════
+//  RENDER CARDS
+// ═══════════════════════════════════════════════
+function showLoading() {
+  document.getElementById('results-grid').innerHTML = `
+    <div class="loading-spinner">
+      <div class="spinner"></div><br>Finding recipes...
+    </div>`;
+}
+
+function renderCards(meals, scores, query) {
+  const grid = document.getElementById('results-grid');
+
+  if (!meals.length) {
+    grid.innerHTML = `<div class="no-results">😕 No recipes found${query ? ` for "<b>${query}</b>"` : ''}.<br>Try a different ingredient or recipe name!</div>`;
+    return;
+  }
+
+  grid.innerHTML = meals.map((meal, idx) => {
+    let badge = '';
+    if (scores) {
+      const s = scores[idx];
+      const n = s ? s.matched : 0;
+      const cls = n >= 3 ? 'full' : n >= 2 ? 'high' : 'partial';
+      const label = n >= 3 ? `${n} ingredients matched ✅` : n >= 2 ? `${n} ingredients matched` : `${n} ingredient matched`;
+      badge = `<div class="match-badge ${cls}">${label}</div>`;
+    }
+
+    return `
+      <div class="rcard" onclick="openRecipeModal('${meal.idMeal}')">
+        <button class="btn-plan-quick" onclick="event.stopPropagation(); quickPlan('${meal.idMeal}', ${JSON.stringify(meal.strMeal).replace(/'/g,"&#39;")})">+ Plan</button>
+        <img src="${meal.strMealThumb}" alt="${meal.strMeal}" loading="lazy" />
+        <div class="rcard-body">
+          ${badge}
+          <div class="rcard-title">${meal.strMeal}</div>
+          <div class="rcard-meta">
+            ${meal.strCategory ? `<span>${meal.strCategory}</span>` : ''}
+            ${meal.strArea     ? `<span>${meal.strArea}</span>`     : ''}
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+// ═══════════════════════════════════════════════
+//  RECIPE DETAIL MODAL
+// ═══════════════════════════════════════════════
+function openRecipeModal(mealId) {
+  document.getElementById('modal-content').innerHTML = `<div class="loading-spinner"><div class="spinner"></div></div>`;
+  document.getElementById('modal-img').src = '';
+  document.getElementById('recipe-modal').classList.add('open');
+  document.body.style.overflow = 'hidden';
+
+  fetch(`${MEALDB}/lookup.php?i=${mealId}`)
+    .then(r => r.json())
+    .then(d => {
+      const meal = d.meals?.[0];
+      if (!meal) { showToast('Could not load recipe'); closeRecipeModal(); return; }
+      activeMeal = meal;
+      displayMealModal(meal);
+    });
+}
+
+function displayMealModal(meal) {
+  // Build ingredients list from TheMealDB format
+  const ingredients = [];
+  for (let i = 1; i <= 20; i++) {
+    const ing     = meal[`strIngredient${i}`];
+    const measure = meal[`strMeasure${i}`];
+    if (ing && ing.trim()) ingredients.push({
+      name: ing.trim(),
+      measure: measure ? measure.trim() : ''
+    });
+  }
+
+  // Split instructions into steps
+  const steps = (meal.strInstructions || '')
+    .split(/\r?\n/)
+    .map(s => s.trim())
+    .filter(s => s.length > 10);
+
+  document.getElementById('modal-img').src = meal.strMealThumb || '';
+  document.getElementById('modal-content').innerHTML = `
+    <h2>${meal.strMeal}</h2>
+    <div class="modal-tags">
+      ${meal.strCategory ? `<span>🍽️ ${meal.strCategory}</span>` : ''}
+      ${meal.strArea     ? `<span>🌍 ${meal.strArea}</span>`     : ''}
+    </div>
+    <h3>👨‍🍳 Instructions</h3>
+    <ol>${steps.map(s => `<li>${s}</li>`).join('')}</ol>
+    ${meal.strYoutube ? `<p class="modal-source">📺 <a href="${meal.strYoutube}" target="_blank">Watch on YouTube</a></p>` : ''}
+    ${meal.strSource  ? `<p class="modal-source">🔗 <a href="${meal.strSource}"  target="_blank">Original recipe</a></p>`  : ''}
+  `;
+
+  // ── FRIDGE CHECK ─────────────────────────────
+  const fridgeNames = fridgeItems
+    .filter(i => i.status !== 'miss')
+    .map(i => i.name.toLowerCase().replace(/\s*\(.*\)/, '').trim());
+
+  const haveList    = [];
+  const missingList = [];
+
+  ingredients.forEach(({ name, measure }) => {
+    const nameLower = name.toLowerCase();
+    const inFridge  = fridgeNames.some(f => f.includes(nameLower) || nameLower.includes(f));
+    if (inFridge) {
+      haveList.push({ name, measure });
+    } else {
+      missingList.push({ name, measure });
+    }
+  });
+
+  // Store missing for shopping list button
+  window._missingIngredients = missingList;
+
+  const checkSection = document.getElementById('fridge-check');
+  const checkBody    = document.getElementById('fridge-check-body');
+  const missingBtn   = document.getElementById('btn-add-missing');
+
+  checkSection.style.display = 'block';
+
+  let html = '';
+
+  if (haveList.length) {
+    html += `<div style="margin-bottom:.9rem;">
+      <div style="font-size:.82rem; font-weight:700; color:#15803d; margin-bottom:.5rem;">✅ You already have (${haveList.length})</div>
+      <div style="display:flex; flex-wrap:wrap; gap:.45rem;">
+        ${haveList.map(i => `
+          <span style="background:#dcfce7; color:#15803d; padding:.28rem .75rem; border-radius:50px; font-size:.8rem; font-weight:600;">
+            ${i.name}${i.measure ? ' <span style="font-weight:400;opacity:.8;">'+i.measure+'</span>' : ''}
+          </span>`).join('')}
+      </div>
+    </div>`;
+  }
+
+  if (missingList.length) {
+    html += `<div>
+      <div style="font-size:.82rem; font-weight:700; color:#b91c1c; margin-bottom:.5rem;">❌ You need to buy (${missingList.length})</div>
+      <div style="display:flex; flex-wrap:wrap; gap:.45rem;">
+        ${missingList.map(i => `
+          <span style="background:#fee2e2; color:#b91c1c; padding:.28rem .75rem; border-radius:50px; font-size:.8rem; font-weight:600;">
+            ${i.name}${i.measure ? ' <span style="font-weight:400;opacity:.8;">'+i.measure+'</span>' : ''}
+          </span>`).join('')}
+      </div>
+    </div>`;
+    missingBtn.style.display = 'block';
+    missingBtn.textContent   = `🛒 Add ${missingList.length} Missing Item${missingList.length > 1 ? 's' : ''} to Shopping List`;
+  } else if (ingredients.length > 0) {
+    html += `<div style="background:#dcfce7; border-radius:10px; padding:.75rem 1rem; font-size:.88rem; color:#15803d; font-weight:600;">
+      🎉 You have everything to make this recipe!
+    </div>`;
+    missingBtn.style.display = 'none';
+  }
+
+  checkBody.innerHTML = html;
+}
+
+function closeRecipeModal() {
+  document.getElementById('recipe-modal').classList.remove('open');
+  document.body.style.overflow = '';
+}
+
+// ═══════════════════════════════════════════════
+//  ADD TO MEAL PLAN
+// ═══════════════════════════════════════════════
+function quickPlan(mealId, mealName) {
+  // Set a minimal activeMeal for planning
+  activeMeal = { idMeal: mealId, strMeal: mealName };
+  openPlanModal();
+}
+
+function openPlanModal() {
+  closeRecipeModal();
+  document.getElementById('plan-modal').classList.add('open');
+}
+
+function closePlanModal() {
+  document.getElementById('plan-modal').classList.remove('open');
+}
+
+function confirmAddToPlan() {
+  const day  = document.getElementById('plan-day').value;
+  const slot = document.getElementById('plan-slot').value;
+  if (!day || !slot) { showToast('Please select a day and meal'); return; }
+  if (!activeMeal)   return;
+
+  // Use meal name as recipe_key (slug it)
+  const recipeKey = activeMeal.strMeal
+    .toLowerCase().replace(/[^a-z0-9]+/g, '_').substring(0, 50);
+
+  // Get current week key
+  const now  = new Date();
+  const jan1 = new Date(now.getFullYear(), 0, 1);
+  const week = Math.ceil(((now - jan1) / 86400000 + jan1.getDay() + 1) / 7);
+  const weekKey = `${now.getFullYear()}-W${String(week).padStart(2,'0')}`;
+
+  fetch('../api/meals.php', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ action:'save', week_key:weekKey, day_slot:`${day}-${slot}`, recipe_key:recipeKey })
+  })
+  .then(r => r.json())
+  .then(d => {
+    if (d.success) {
+      closePlanModal();
+      showToast(`✅ ${activeMeal.strMeal} added to ${day} ${slot}!`);
+    } else {
+      showToast(d.error || 'Could not save to meal plan');
+    }
+  })
+  .catch(() => showToast('Server error — is XAMPP running?'));
+}
+
+// ═══════════════════════════════════════════════
+//  ADD MISSING TO SHOPPING LIST
+// ═══════════════════════════════════════════════
+function addMissingToShoppingList() {
+  const missing = window._missingIngredients || [];
+  if (!missing.length) return;
+
+  const btn = document.getElementById('btn-add-missing');
+  btn.textContent = '追加中…';
+  btn.disabled = true;
+
+  // Add each missing item to the shopping list via API
+  Promise.all(missing.map(item =>
+    fetch('../api/fridge.php', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'add_shop',
+        item: `${item.measure ? item.measure + ' ' : ''}${item.name}`,
+        is_urgent: 0
+      })
+    }).then(r => r.json())
+  ))
+  .then(results => {
+    const added = results.filter(r => r.success).length;
+    btn.textContent = `✅ ${added} item${added > 1 ? 's' : ''} added to Shopping List!`;
+    btn.style.background = 'var(--green)';
+    showToast(`🛒 ${added} item${added > 1 ? 's' : ''} added to your shopping list!`);
+    setTimeout(() => {
+      btn.disabled = false;
+      btn.style.background = 'var(--amber)';
+      btn.textContent = `🛒 Add ${missing.length} Missing Item${missing.length > 1 ? 's' : ''} to Shopping List`;
+    }, 3000);
+  })
+  .catch(() => {
+    showToast('Could not add to shopping list');
+    btn.disabled = false;
+  });
+}
+
+// ═══════════════════════════════════════════════
+//  I COOKED THIS — auto update fridge status
+// ═══════════════════════════════════════════════
+function iCookedThis() {
+  if (!activeMeal) return;
+  const btn = document.getElementById('btn-cooked');
+  btn.disabled = true;
+  btn.textContent = '⏳ Updating fridge...';
+
+  // Build ingredients from the recipe
+  const ingredients = [];
+  for (let i = 1; i <= 20; i++) {
+    const name = activeMeal[`strIngredient${i}`];
+    if (name && name.trim()) ingredients.push(name.trim().toLowerCase());
+  }
+
+  // Find matching fridge items
+  const toUpdate = [];
+  fridgeItems.forEach(item => {
+    const itemName = item.name.toLowerCase().replace(/\s*\(.*\)/, '').trim();
+    const matched  = ingredients.some(ing => ing.includes(itemName) || itemName.includes(ing));
+    if (matched && item.status !== 'miss') {
+      const newStatus = item.status === 'ok' ? 'low' : 'miss';
+      toUpdate.push({ ...item, newStatus });
+    }
+  });
+
+  if (!toUpdate.length) {
+    btn.disabled = false;
+    btn.textContent = '🍳 I cooked this! — Update my fridge';
+    showToast('No matching fridge items found to update');
+    return;
+  }
+
+  // Update each item with delay for animation effect
+  let done = 0;
+  toUpdate.forEach((item, idx) => {
+    setTimeout(() => {
+      fetch('../api/fridge.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'update_status', id: item.id, status: item.newStatus })
+      })
+      .then(r => r.json())
+      .then(d => {
+        if (d.success) {
+          // Update local fridge data
+          const fi = fridgeItems.find(i => i.id === item.id);
+          if (fi) fi.status = item.newStatus;
+
+          // Flash animation on the fridge row if visible
+          const row = document.getElementById('row-' + item.id);
+          if (row) {
+            row.classList.add(item.newStatus === 'low' ? 'update-flash-low' : 'update-flash-miss');
+            setTimeout(() => row.classList.remove('update-flash-low', 'update-flash-miss'), 900);
+          }
+        }
+        done++;
+        if (done === toUpdate.length) {
+          // All done — refresh fridge display
+          renderFridge();
+          btn.disabled = false;
+          btn.textContent = '✅ Fridge updated!';
+          btn.style.background = 'var(--green)';
+          showToast(`🍳 Cooked! ${toUpdate.length} ingredient${toUpdate.length > 1 ? 's' : ''} updated in your fridge`);
+          setTimeout(() => {
+            btn.textContent = '🍳 I cooked this! — Update my fridge';
+            btn.style.background = '';
+          }, 3000);
+        }
+      });
+    }, idx * 300); // stagger updates for visual effect
+  });
+}
+
+// ═══════════════════════════════════════════════
+//  TOAST + KEYBOARD
+// ═══════════════════════════════════════════════
+let toastTimer;
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2800);
+}
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { closeRecipeModal(); closePlanModal(); }
+});
+</script>
+<script src="scroll-effects.js"></script>
+</body>
+</html>

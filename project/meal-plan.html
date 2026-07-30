@@ -1,0 +1,924 @@
+<!DOCTYPE html>
+
+<html lang="ja">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>FridgeChef — Meal Plan</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,300;0,400;0,600;0,700;1,300;1,400&amp;family=DM+Sans:wght@300;400;500;600&amp;display=swap" rel="stylesheet"/>
+<link href="meal-plan.css" rel="stylesheet"/>
+<script src="lang.js"></script>
+<style>body{visibility:hidden;}</style>
+<script>
+  fetch('../api/auth.php?action=me')
+    .then(r => r.json())
+    .then(data => {
+      if (!data.user) {
+        window.location.href = 'home.html';
+      } else {
+        document.body.style.visibility = 'visible';
+      }
+    })
+    .catch(() => { window.location.href = 'home.html'; });
+</script>
+<link href="scroll-effects.css" rel="stylesheet"/>
+</head>
+<body>
+<!-- ════════════ NAV ════════════ -->
+<nav class="nav">
+<a class="nav-logo" href="home.html">Fridge<span>Chef</span></a>
+<button aria-controls="navLinks" aria-expanded="false" aria-label="Open navigation menu" class="hamburger" onclick="toggleMenu(this)" type="button">☰</button>
+<ul class="nav-links" id="navLinks">
+<li><a href="home.html">ホーム</a></li>
+<li><a href="receipe.html">レシピ</a></li>
+<li class="active"><a href="#">食事プラン</a></li>
+<li><a href="shopping_list.html">買い物リスト</a></li>
+</ul>
+</nav>
+<!-- ════════════ PAGE HEADER ════════════ -->
+<header class="page-header">
+<div class="header-top">
+<div>
+<div class="header-eyebrow">週間プランナー</div>
+<h1 class="header-title">マイ食事 <em>プラン</em></h1>
+<p class="header-sub">冷蔵庫にある食材を活用して、無駄なく美味しく。</p>
+</div>
+<div class="header-actions">
+<button class="btn-outline-light" id="btn-autogen" onclick="autoGenerateWeek()">✨ 1週間を自動作成</button>
+<button class="btn-warm" onclick="openAddModal()">+ 食事を追加</button>
+</div>
+</div>
+<div class="summary-stats">
+<div class="stat-card">
+<div class="stat-num" id="stat-meals">0</div>
+<div class="stat-label">今週の予定食数</div>
+</div>
+<div class="stat-card">
+<div class="stat-num accent" id="stat-fridge">0%</div>
+<div class="stat-label">冷蔵庫の食材使用率</div>
+</div>
+<div class="stat-card" onclick="window.location.href='shopping_list.html'" onmouseout="this.style.opacity='1'" onmouseover="this.style.opacity='.8'" style="cursor:pointer; transition:.2s;" title="Click to view your shopping list">
+<div class="stat-num green" id="stat-shop">0</div>
+<div class="stat-label">購入が必要な食材 <span style="font-size:.75rem; opacity:.7;">→ View list</span></div>
+<div id="stat-shop-detail" style="font-size:.7rem; margin-top:.3rem; opacity:.6;"></div>
+</div>
+<div class="stat-card">
+<div class="stat-num" id="stat-cost">¥0</div>
+<div class="stat-label">食費の目安</div>
+</div>
+</div>
+</header>
+<!-- ════════════ WEEK NAV BAR ════════════ -->
+<div class="week-bar">
+<div class="week-nav">
+<button aria-label="Previous week" class="week-arrow" onclick="changeWeek(-1)">‹</button>
+<div class="week-title" id="week-title">読み込み中…</div>
+<button aria-label="Next week" class="week-arrow" onclick="changeWeek(1)">›</button>
+</div>
+<div class="today-badge">
+<div class="today-dot"></div>
+<span id="today-label">読み込み中…</span>
+</div>
+<button class="btn-outline-light" id="btn-goto-today" onclick="goToCurrentWeek()" style="font-size:.78rem; padding:.35rem .9rem;">
+    Go to Today
+  </button>
+</div>
+<!-- ════════════ MAIN CONTENT ════════════ -->
+<main class="main">
+<!-- CALENDAR — dynamic -->
+<div class="calendar-wrap">
+<div class="cal-grid" id="cal-grid">
+<!-- rendered by JS -->
+</div>
+</div><!-- /calendar-wrap -->
+</main>
+<!-- ════════════ FOOTER ════════════ -->
+<footer>
+<div class="footer-logo">Fridge<span>Chef</span></div>
+<!-- <div class="footer-links">
+    <a href="#">Privacy</a>
+    <a href="#">Terms</a>
+    <a href="#">Blog</a>
+    <a href="#">Contact</a>
+  </div> -->
+<div class="footer-copy">© 2026 FridgeChef. All rights reserved.</div>
+</footer>
+<!-- ════════════ RECIPE MODAL ════════════ -->
+<div class="modal-overlay" id="modal" onclick="if(event.target===this) closeModal()">
+<div aria-labelledby="modal-title" aria-modal="true" class="modal" role="dialog">
+<button aria-label="Close recipe" class="modal-close" onclick="closeModal()">✕</button>
+<div id="modal-body"></div>
+</div>
+</div>
+<!-- ════════════ ADD MEAL MODAL ════════════ -->
+<div class="add-modal-overlay" id="add-modal" onclick="if(event.target===this) closeAddModal()">
+<div aria-labelledby="am-title" aria-modal="true" class="add-modal" role="dialog">
+<div class="am-header">
+<h2 id="am-title">➕ 食事を追加</h2>
+<button aria-label="Close" class="am-close" onclick="closeAddModal()">✕</button>
+</div>
+<div class="am-body">
+<!-- SUCCESS BANNER -->
+<div class="am-success-banner" id="am-success">
+        ✅ Meal added to your plan! Fridge stock updated.
+      </div>
+<!-- STEP 1: DAY -->
+<div>
+<div class="am-section-label">① 曜日を選択</div>
+<div class="am-day-pills" id="am-day-pills">
+<!-- rendered dynamically based on current week -->
+</div>
+</div>
+<!-- STEP 2: MEAL TYPE -->
+<div>
+<div class="am-section-label">② 食事を選択</div>
+<div class="am-slot-grid">
+<button class="am-slot-btn" onclick="amPickSlot(this,'Breakfast')">
+<span class="am-slot-emoji">🍳</span>
+<div class="am-slot-name">朝食</div>
+<div class="am-slot-time">7 – 10 am</div>
+</button>
+<button class="am-slot-btn" onclick="amPickSlot(this,'Lunch')">
+<span class="am-slot-emoji">🥗</span>
+<div class="am-slot-name">昼食</div>
+<div class="am-slot-time">12 – 2 pm</div>
+</button>
+<button class="am-slot-btn" onclick="amPickSlot(this,'Dinner')">
+<span class="am-slot-emoji">🍽️</span>
+<div class="am-slot-name">夕食</div>
+<div class="am-slot-time">6 – 8 pm</div>
+</button>
+<button class="am-slot-btn" onclick="amPickSlot(this,'Snack')">
+<span class="am-slot-emoji">🍎</span>
+<div class="am-slot-name">間食</div>
+<div class="am-slot-time">いつでも</div>
+</button>
+</div>
+</div>
+<!-- STEP 3: RECIPE -->
+<div>
+<div class="am-section-label">③ レシピを選択</div>
+<div class="am-search-wrap" style="margin-bottom:0.7rem; display:flex; gap:.5rem;">
+<span class="am-search-icon">🔍</span>
+<input class="am-search" id="am-search" onkeydown="if(event.key==='Enter') amSearchMealDB()" placeholder="レシピを検索…（例：カレー、パスタ、寿司）" type="text"/>
+<button onclick="amSearchMealDB()" style="padding:.4rem .9rem; background:var(--forest); color:white; border:none; border-radius:8px; font-size:.8rem; font-weight:600; cursor:pointer; white-space:nowrap;">検索</button>
+</div>
+<div class="am-recipe-list" id="am-recipe-list">
+<div class="am-empty-msg" style="color:#94a3b8; font-size:.85rem; text-align:center; padding:1.5rem 0;">
+            Type a recipe name and press Search 🔍
+          </div>
+</div>
+</div>
+</div><!-- /am-body -->
+<div class="am-footer">
+<button class="am-cancel" onclick="closeAddModal()">キャンセル</button>
+<button class="am-confirm" disabled="" id="am-confirm" onclick="amConfirmMeal()">プランに追加</button>
+</div>
+</div>
+</div>
+<!-- TOAST -->
+<div aria-live="polite" class="toast" id="toast"></div>
+<!-- ════════════ JAVASCRIPT ════════════ -->
+<script>
+
+function toggleMenu(button) {
+  const navLinks = document.getElementById('navLinks');
+  const isOpen = navLinks.classList.toggle('show');
+  button.setAttribute('aria-expanded', String(isOpen));
+  button.textContent = isOpen ? '✕' : '☰';
+}
+
+// Close the mobile menu after choosing a page.
+document.querySelectorAll('#navLinks a').forEach(link => {
+  link.addEventListener('click', () => {
+    const navLinks = document.getElementById('navLinks');
+    const button = document.querySelector('.hamburger');
+    navLinks.classList.remove('show');
+    button.setAttribute('aria-expanded', 'false');
+    button.textContent = '☰';
+  });
+});
+
+/* ─── RECIPE DATA ─── */
+const RECIPES = {
+  frittata: {
+    title: 'Broccoli & cheese frittata',
+    meta: ['20 min', 'Serves 4', 'Vegetarian', '97% fridge match'],
+    ing: ['6 large eggs', '200g broccoli florets, cut small', '80g cheddar cheese, grated', '3 tbsp whole milk', '2 tbsp olive oil', '2 garlic cloves, minced', 'Salt & pepper to taste'],
+    steps: ['Preheat oven to 200°C (180°C fan).','Blanch broccoli in salted boiling water for 2 minutes. Drain and pat dry thoroughly.','Whisk eggs with milk, salt, pepper, and half the cheese until frothy.','Heat oil in an oven-safe skillet. Sauté garlic 1 minute until fragrant.','Add broccoli and spread evenly across the pan.','Pour egg mixture over. Scatter remaining cheese on top.','Cook on low heat 3–4 min until edges are set.','Transfer to oven and bake 8–10 min until golden and fully set. Rest 3 min before slicing.']
+  },
+  eggs: {
+    title: 'Tomato scrambled eggs',
+    meta: ['10 min', 'Serves 2', 'Quick', '100% fridge match'],
+    ing: ['4 large eggs', '2 medium tomatoes, roughly chopped', '1 tsp soy sauce', '1 tsp sesame oil', '2 tbsp vegetable oil', 'Pinch of sugar', 'Salt to taste'],
+    steps: ['Beat eggs with a pinch of salt.','Heat oil in a wok over high heat until shimmering.','Scramble eggs until just set (still slightly runny). Remove and set aside.','In the same wok, stir-fry tomatoes with sugar for 2 minutes until slightly saucy.','Return eggs, add soy sauce and toss together for 30 seconds.','Drizzle sesame oil and serve immediately.']
+  },
+  omelette: {
+    title: 'Broccoli omelette',
+    meta: ['12 min', 'Serves 1', 'Quick', 'High protein'],
+    ing: ['3 large eggs', '60g broccoli, finely chopped', '30g cheese, grated', '1 tbsp butter', 'Salt, pepper, chili flakes'],
+    steps: ['Steam or microwave broccoli 2 min until just tender.','Beat eggs with salt, pepper and chili flakes.','Melt butter in a non-stick pan over medium heat.','Pour in eggs and swirl to cover. When just setting, add broccoli and cheese over half.','Fold omelette and slide onto plate. Serve immediately.']
+  },
+  stirfry: {
+    title: 'Carrot & broccoli stir-fry',
+    meta: ['15 min', 'Serves 2', 'Vegan', 'Quick'],
+    ing: ['200g broccoli florets', '2 large carrots, thinly sliced on diagonal', '3 garlic cloves, minced', '2 tbsp soy sauce', '1 tbsp oyster or hoisin sauce', '1 tsp cornstarch mixed with 3 tbsp water', '2 tbsp oil'],
+    steps: ['Blanch broccoli and carrots in boiling water 1 min. Drain well.','Mix soy sauce, oyster sauce, and cornstarch slurry in a small bowl.','Heat oil in wok over high heat until smoking.','Add garlic and stir for 30 seconds.','Add vegetables and toss on high heat 2 minutes.','Pour sauce over, toss to coat everything evenly. Serve over steamed rice.']
+  },
+  soup: {
+    title: 'Carrot ginger soup',
+    meta: ['35 min', 'Serves 4', 'Vegan', '88% fridge match'],
+    ing: ['500g carrots, peeled and chopped', '1 onion, diced', '2cm piece ginger, grated', '2 garlic cloves', '750ml vegetable stock', '1 tbsp olive oil', 'Salt, pepper, ground cumin'],
+    steps: ['Heat oil in a large pot. Sauté onion 5 min until soft and translucent.','Add garlic and ginger, cook 1 minute, stirring constantly.','Add carrots and a good pinch of cumin. Stir to coat in aromatics.','Pour in vegetable stock. Bring to a boil, then reduce and simmer 20 minutes.','Blend until silky smooth using an immersion blender.','Season generously. Serve with crusty bread.']
+  },
+  eggbake: {
+    title: 'Veggie egg bake',
+    meta: ['30 min', 'Serves 3', 'Vegetarian', 'Uses ALL 5 ingredients!'],
+    ing: ['4 large eggs', '2 tomatoes, diced', '150g broccoli florets', '1 large carrot, thinly sliced', '60g cheddar cheese, grated', '2 tbsp olive oil', 'Salt, pepper, dried thyme'],
+    steps: ['Preheat oven to 190°C.','Sauté all vegetables in oil for 5–6 min until tender and slightly caramelised.','Season well with salt, pepper, and thyme. Transfer to a small baking dish.','Make 4 wells in the vegetables and carefully crack an egg into each.','Scatter cheese generously over the top.','Bake 15–18 min until eggs are set and cheese is bubbling and golden.']
+  },
+  brocpasta: {
+    title: 'Broccoli cheese pasta',
+    meta: ['25 min', 'Serves 4', 'Italian', 'Vegetarian'],
+    ing: ['400g penne pasta', '300g broccoli florets', '100g cheddar, grated', '200ml cream or whole milk', '2 garlic cloves, minced', '2 tbsp butter', 'Salt, pepper, pinch of nutmeg'],
+    steps: ['Cook pasta in salted boiling water. Add broccoli in last 3 min. Reserve 1 cup pasta water before draining.','Melt butter in a wide pan. Sauté garlic 1 minute.','Add cream and bring to a gentle simmer.','Stir in most of the cheese until fully melted and smooth.','Add drained pasta and broccoli. Toss well. Use pasta water to loosen if needed.','Season with salt, pepper, and a pinch of nutmeg. Top with remaining cheese.']
+  },
+  stuffed: {
+    title: 'Stuffed tomatoes',
+    meta: ['35 min', 'Serves 4', 'Italian', 'Vegetarian'],
+    ing: ['4 large ripe tomatoes', '80g breadcrumbs', '60g cheddar, grated', 'Handful fresh basil & parsley', '2 garlic cloves, minced', '3 tbsp olive oil', 'Salt & pepper'],
+    steps: ['Preheat oven to 180°C.','Slice tops off tomatoes and scoop out flesh carefully. Chop flesh roughly.','Mix breadcrumbs, cheese, herbs, garlic, 2 tbsp oil, and chopped tomato flesh. Season well.','Stuff each tomato with the mixture, pressing down gently. Replace tops.','Drizzle with remaining oil and place in a baking dish.','Bake 20–25 min until tomatoes are tender and tops are golden.']
+  },
+  friedrice: {
+    title: 'Egg fried rice',
+    meta: ['20 min', 'Serves 2', 'Asian', 'Quick'],
+    ing: ['2 cups day-old cooked rice', '3 eggs, beaten', '1 carrot, finely diced', '2 spring onions, sliced', '2 tbsp soy sauce', '1 tbsp sesame oil', '2 tbsp oil', 'Pinch of white pepper'],
+    steps: ['Heat oil in wok over high heat.','Add carrot and stir-fry 2 minutes until just tender.','Push to the side. Add eggs and scramble until soft-set.','Add rice and break up any clumps. Toss everything together.','Pour soy sauce over and toss on high heat 2–3 minutes until rice is slightly crispy.','Drizzle sesame oil, season with white pepper, garnish with spring onions.']
+  },
+  shakshuka: {
+    title: 'Shakshuka',
+    meta: ['30 min', 'Serves 2', 'Middle Eastern', 'Vegetarian'],
+    ing: ['4 large eggs', '3 tomatoes, roughly chopped', '1 onion, diced', '2 garlic cloves, minced', '1 tsp each: cumin, paprika, chili flakes', '2 tbsp olive oil', 'Salt, fresh parsley or coriander'],
+    steps: ['Heat olive oil in a wide oven-safe pan. Sauté onion 5 min until golden.','Add garlic and all spices. Cook 1 minute until fragrant.','Add tomatoes and salt. Simmer 10–12 min, stirring occasionally, until thick and saucy.','Make 4 deep wells in the sauce and crack an egg into each well.','Cover the pan. Cook on low 6–8 min until whites are set but yolks still runny.','Scatter fresh herbs over the top. Serve straight from the pan with bread.']
+  },
+  cheesysoup: {
+    title: 'Cheesy carrot soup',
+    meta: ['30 min', 'Serves 4', 'Vegetarian', 'Comforting'],
+    ing: ['500g carrots, chopped', '1 onion, diced', '2 garlic cloves', '80g cheddar, grated', '600ml vegetable stock', '2 tbsp butter', 'Salt, pepper, dried thyme'],
+    steps: ['Melt butter in a pot. Sauté onion and garlic 5 min until soft.','Add carrots and thyme. Stir and cook 2 minutes.','Pour in stock. Simmer 20 min until carrots are very tender.','Blend until completely smooth.','Stir in most of the cheese until fully melted and creamy.','Season well. Serve in bowls topped with reserved cheese and a crack of pepper.']
+  },
+  pasta: {
+    title: 'Tomato herb pasta',
+    meta: ['28 min', 'Serves 4', 'Italian', 'Vegetarian'],
+    ing: ['400g spaghetti', '4 tomatoes, roughly chopped', 'Handful fresh basil & parsley', '3 garlic cloves, sliced', '4 tbsp olive oil', 'Salt, chili flakes'],
+    steps: ['Cook pasta per package. Reserve 1 cup pasta water before draining.','Warm oil in a pan, sauté garlic and chili 1–2 min until fragrant.','Add tomatoes and salt. Cook 8–10 min until saucy and thick.','Toss in drained pasta with a splash of pasta water.','Stir in fresh herbs. Adjust seasoning and serve immediately.']
+  }
+};
+
+/* ─── RECIPE MODAL (view recipe) ─── */
+let currentModalSlotKey = null;
+
+function openModal(key, slotKey) {
+  const r = RECIPES[key];
+  if (!r) { showToast('Recipe coming soon! 🍽️'); return; }
+  currentModalSlotKey = slotKey || null;
+
+  let html =
+    `<h2 id="modal-title">${r.title}</h2>` +
+    `<div class="modal-meta">${r.meta.map(m => `<span>${m}</span>`).join('')}</div>` +
+    `<h3>Ingredients</h3><ul>${r.ing.map(i => `<li>${i}</li>`).join('')}</ul>` +
+    `<h3>Method</h3><ol>${r.steps.map(s => `<li>${s}</li>`).join('')}</ol>`;
+
+  // Show delete button only if opened from calendar
+  if (slotKey) {
+    html += `<div style="margin-top:1.5rem; padding-top:1rem; border-top:1px solid #f1f5f9;">
+      <button onclick="deleteFromModal()" style="
+        width:100%; padding:.75rem; background:#FCEBEB; color:#A32D2D;
+        border:1.5px solid #f7c1c1; border-radius:10px; font-size:.9rem;
+        font-weight:600; font-family:inherit; cursor:pointer;"
+        onmouseover="this.style.background='#f7c1c1'"
+        onmouseout="this.style.background='#FCEBEB'">
+        🗑 Delete this meal from my plan
+      </button>
+    </div>`;
+  }
+
+  document.getElementById('modal-body').innerHTML = html;
+  document.getElementById('modal').classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+
+function deleteFromModal() {
+  if (!currentModalSlotKey) return;
+  if (!confirm('Remove this meal from your plan?')) return;
+  closeModal();
+  deleteMeal(currentModalSlotKey);
+  currentModalSlotKey = null;
+}
+
+function closeModal() {
+  document.getElementById('modal').classList.remove('open');
+  document.body.style.overflow = '';
+}
+
+/* ─── ADD MEAL MODAL ─── */
+let amChosenDay = '', amChosenSlot = '', amChosenRecipe = '', amChosenRecipeKey = '';
+
+function openAddModal(day, slot) {
+  const overlay = document.getElementById('add-modal');
+
+  // Reset state
+  amChosenDay  = day  || '';
+  amChosenSlot = slot || '';
+  amChosenRecipe    = '';
+  amChosenRecipeKey = '';
+
+  document.getElementById('am-success').classList.remove('show');
+  document.getElementById('am-search').value = '';
+  document.getElementById('am-recipe-list').innerHTML =
+    '<div style="text-align:center; padding:1.5rem; color:#94a3b8; font-size:.85rem;">Type a recipe name and press Search 🔍</div>';
+
+  // Build day pills dynamically for current week
+  const mon  = getWeekStart(currentWeekOffset);
+  const pillsEl = document.getElementById('am-day-pills');
+  pillsEl.innerHTML = DAYS.map((d, i) => {
+    const date = new Date(mon);
+    date.setDate(mon.getDate() + i);
+    const label = `${d} ${date.getDate()}`;
+    const picked = d === amChosenDay ? 'picked' : '';
+    return `<button class="am-day-pill ${picked}" onclick="amPickDay(this)" data-day="${d}">${label}</button>`;
+  }).join('');
+
+  // Pre-select slot if provided
+  document.querySelectorAll('.am-slot-btn').forEach(b => {
+    const name = b.querySelector('.am-slot-name').textContent;
+    b.classList.toggle('picked', name === amChosenSlot);
+  });
+
+  amUpdateConfirm();
+  overlay.classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeAddModal() {
+  document.getElementById('add-modal').classList.remove('open');
+  document.body.style.overflow = '';
+}
+
+function amPickDay(btn) {
+  document.querySelectorAll('.am-day-pill').forEach(p => p.classList.remove('picked'));
+  btn.classList.add('picked');
+  amChosenDay = btn.dataset.day;
+  amUpdateConfirm();
+}
+
+function amPickSlot(btn, slotName) {
+  document.querySelectorAll('.am-slot-btn').forEach(b => b.classList.remove('picked'));
+  btn.classList.add('picked');
+  amChosenSlot = slotName;
+  amUpdateConfirm();
+}
+
+function amPickRecipe(row, key, title) {
+  document.querySelectorAll('.am-recipe-row').forEach(r => r.classList.remove('selected'));
+  row.classList.add('selected');
+  amChosenRecipe    = title || row.querySelector('.am-recipe-name').textContent;
+  amChosenRecipeKey = key;
+  amUpdateConfirm();
+}
+
+function amSearchMealDB() {
+  const q = document.getElementById('am-search').value.trim();
+  if (!q) return;
+
+  const list = document.getElementById('am-recipe-list');
+  list.innerHTML = '<div style="text-align:center; padding:1.5rem; color:#94a3b8; font-size:.85rem;">Searching...</div>';
+
+  // Reset selection
+  amChosenRecipe = '';
+  amChosenRecipeKey = '';
+  amUpdateConfirm();
+
+  fetch(`https://www.themealdb.com/api/json/v1/1/search.php?s=${encodeURIComponent(q)}`)
+    .then(r => r.json())
+    .then(data => {
+      const meals = data.meals || [];
+      if (!meals.length) {
+        list.innerHTML = '<div style="text-align:center; padding:1.5rem; color:#94a3b8; font-size:.85rem; font-style:italic;">No recipes found — try a different search.</div>';
+        return;
+      }
+
+      list.innerHTML = meals.slice(0, 10).map(meal => {
+        const key = meal.strMeal.toLowerCase().replace(/[^a-z0-9]+/g,'_').substring(0,50);
+        return `<div class="am-recipe-row" onclick="amPickRecipe(this,'${key}','${meal.strMeal.replace(/'/g,"&#39;")}')">
+          <img src="${meal.strMealThumb}/preview" style="width:44px;height:44px;border-radius:8px;object-fit:cover;flex-shrink:0;" />
+          <div class="am-recipe-info">
+            <div class="am-recipe-name">${meal.strMeal}</div>
+            <div class="am-recipe-meta">${meal.strCategory || ''} ${meal.strArea ? '· ' + meal.strArea : ''}</div>
+          </div>
+        </div>`;
+      }).join('');
+    })
+    .catch(() => {
+      list.innerHTML = '<div style="text-align:center; padding:1.5rem; color:#e53935; font-size:.85rem;">Could not reach TheMealDB. Check your connection.</div>';
+    });
+}
+
+function amUpdateConfirm() {
+  const btn = document.getElementById('am-confirm');
+  const ready = amChosenDay && amChosenSlot && amChosenRecipe;
+  btn.disabled = !ready;
+  if (ready) {
+    const short = amChosenRecipe.length > 22 ? amChosenRecipe.substring(0, 22) + '…' : amChosenRecipe;
+    btn.textContent = `Add "${short}"`;
+  } else {
+    btn.textContent = 'プランに追加';
+  }
+}
+
+function amConfirmMeal() {
+  const success = document.getElementById('am-success');
+  success.textContent = `✅ "${amChosenRecipe}" added to ${amChosenSlot} on ${amChosenDay}!`;
+  success.classList.add('show');
+
+  document.getElementById('am-confirm').disabled = true;
+  document.getElementById('am-confirm').textContent = '追加しました ✓';
+
+  const slotKey  = `${amChosenDay}-${amChosenSlot}`;
+  const recipeKey = amChosenRecipeKey;
+  const title     = amChosenRecipe;
+
+  // ── Update UI immediately (don't wait for DB) ──
+  weekMeals[slotKey] = { recipe_key: recipeKey, title };
+  renderCalendar();
+
+  // ── Save to database in background ────────────
+  saveMeal(slotKey, recipeKey, title)
+    .catch(() => {
+      // If save fails, remove from local and re-render
+      delete weekMeals[slotKey];
+      renderCalendar();
+      showToast('Could not save meal — check connection');
+    });
+
+  showToast(`🍽️ ${title} added to ${amChosenSlot}, ${amChosenDay}!`);
+  setTimeout(closeAddModal, 1200);
+}
+
+/* ─── VIEW TOGGLE ─── */
+function toggleView(btn) {
+  document.querySelectorAll('.view-toggle').forEach(b => b.classList.remove('on'));
+  btn.classList.add('on');
+  if (btn.textContent !== 'Week') showToast(btn.textContent + ' view coming soon!');
+}
+
+/* ─── TOAST ─── */
+let toastTimer;
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2800);
+}
+
+/* ─── ESC KEY ─── */
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { closeModal(); closeAddModal(); }
+});
+
+/* ─── KEYBOARD: meal cards ─── */
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' || e.key === ' ') {
+    const el = document.activeElement;
+    if (el && el.getAttribute('role') === 'button') { e.preventDefault(); el.click(); }
+  }
+});
+
+// init moved to end of script
+
+
+// ════════════════════════════════════════════
+//  WEEK MANAGEMENT
+// ════════════════════════════════════════════
+const DAYS   = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+
+function slugToTitle(key) {
+  if (RECIPES[key]) return RECIPES[key].title;
+  return key.replace(/_/g, ' ').replace(/(?:^|\s)\S/g, c => c.toUpperCase());
+}
+const SLOTS  = ['Breakfast','Lunch','Dinner'];
+const MEALDB = 'https://www.themealdb.com/api/json/v1/1';
+
+let currentWeekOffset = 0; // 0 = this week, -1 = last week, +1 = next week
+let weekMeals = {};        // { 'Mon-Breakfast': { recipe_key, title }, ... }
+let fridgeItems = [];
+let shopItems   = [];
+
+// Get Monday of a week based on offset from current week
+function getWeekStart(offset = 0) {
+  const now   = new Date();
+  const day   = now.getDay(); // 0=Sun, 1=Mon...
+  const diff  = (day === 0 ? -6 : 1 - day); // get to Monday
+  const mon   = new Date(now);
+  mon.setDate(now.getDate() + diff + (offset * 7));
+  mon.setHours(0,0,0,0);
+  return mon;
+}
+
+function getWeekKey(offset = 0) {
+  const mon  = getWeekStart(offset);
+  const jan1 = new Date(mon.getFullYear(), 0, 1);
+  const week = Math.ceil(((mon - jan1) / 86400000 + jan1.getDay() + 1) / 7);
+  return `${mon.getFullYear()}-W${String(week).padStart(2,'0')}`;
+}
+
+function formatDate(date) {
+  return date.toLocaleDateString('en-GB', { day:'numeric', month:'short' });
+}
+
+function formatFullDate(date) {
+  return date.toLocaleDateString('en-GB', { weekday:'long', day:'numeric', month:'long', year:'numeric' });
+}
+
+function isToday(date) {
+  const t = new Date();
+  return date.getDate()===t.getDate() && date.getMonth()===t.getMonth() && date.getFullYear()===t.getFullYear();
+}
+
+function changeWeek(dir) {
+  currentWeekOffset += dir;
+  renderWeekLabel();
+  renderCalendar();
+  loadMeals();
+}
+
+function goToCurrentWeek() {
+  currentWeekOffset = 0;
+  renderWeekLabel();
+  renderCalendar();
+  loadMeals();
+}
+
+function renderWeekLabel() {
+  const mon = getWeekStart(currentWeekOffset);
+  const sun = new Date(mon); sun.setDate(mon.getDate() + 6);
+  document.getElementById('week-title').textContent =
+    `${formatDate(mon)} – ${formatDate(sun)} ${sun.getFullYear()}`;
+
+  const isCurrentWeek = currentWeekOffset === 0;
+  const isPast        = currentWeekOffset < 0;
+  document.getElementById('today-label').textContent =
+    isCurrentWeek ? `Today is ${formatFullDate(new Date())}` :
+    isPast        ? `Past week (${Math.abs(currentWeekOffset)} week${Math.abs(currentWeekOffset)>1?'s':''} ago)` :
+                    `Future week (${currentWeekOffset} week${currentWeekOffset>1?'s':''} ahead)`;
+
+  document.getElementById('btn-goto-today').style.display = isCurrentWeek ? 'none' : 'block';
+}
+
+// ════════════════════════════════════════════
+//  CALENDAR RENDER
+// ════════════════════════════════════════════
+function renderCalendar() {
+  const mon   = getWeekStart(currentWeekOffset);
+  const grid  = document.getElementById('cal-grid');
+  const colors= ['mc-green','mc-orange','mc-teal','mc-pink','mc-gold','mc-blue'];
+
+  // Build date objects for each day
+  const dates = DAYS.map((_, i) => {
+    const d = new Date(mon);
+    d.setDate(mon.getDate() + i);
+    return d;
+  });
+
+  let html = '<div class="cal-head-corner"></div>';
+
+  // Column headers
+  dates.forEach((d, i) => {
+    const todayClass = isToday(d) ? ' today' : '';
+    html += `<div class="cal-col-head${todayClass}">
+      <div class="col-day">${DAYS[i]}</div>
+      <div class="col-date">${d.getDate()}</div>
+    </div>`;
+  });
+
+  // Row for each meal slot
+  SLOTS.forEach((slot, si) => {
+    const isLast = si === SLOTS.length - 1;
+    html += `<div class="cal-row-label${isLast?' last-row':''}"><span class="row-label-text">${slot}</span></div>`;
+
+    dates.forEach((d, di) => {
+      const day      = DAYS[di];
+      const slotKey  = `${day}-${slot}`;
+      const todayClass = isToday(d) ? ' today' : '';
+      const lastClass  = isLast ? ' last-row' : '';
+      const meal     = weekMeals[slotKey];
+
+      if (meal) {
+        const color = colors[Math.abs((day + slot).split('').reduce((a,c)=>a+c.charCodeAt(0),0)) % colors.length];
+        html += `<div class="cal-cell${todayClass}${lastClass}">
+          <div class="meal-card ${color}" role="button" tabindex="0"
+            onclick="openMealModal('${slotKey}','${meal.recipe_key}','${meal.title.replace(/'/g,"&#39;")}')">
+            <div class="meal-name">${meal.title}</div>
+            <div class="meal-meta">📅 ${slot}</div>
+          </div>
+        </div>`;
+      } else {
+        html += `<div class="cal-cell${todayClass}${lastClass}">
+          <button class="add-slot" onclick="openAddModal('${day}','${slot}')" aria-label="Add ${slot} for ${day}">+</button>
+        </div>`;
+      }
+    });
+  });
+
+  grid.innerHTML = html;
+  updateStats();
+}
+
+// ════════════════════════════════════════════
+//  LOAD / SAVE MEALS FROM DB
+// ════════════════════════════════════════════
+function loadMeals() {
+  const wk = getWeekKey(currentWeekOffset);
+  fetch(`../api/meals.php?week_key=${wk}`)
+    .then(r => r.json())
+    .then(data => {
+      weekMeals = {};
+      const meals = data.meals || {};
+      // meals is { "Mon-Breakfast": "frittata", ... }
+      Object.entries(meals).forEach(([slot, recipeKey]) => {
+        // Try to get title from local RECIPES, otherwise use recipeKey
+        const title = slugToTitle(recipeKey);
+        weekMeals[slot] = { recipe_key: recipeKey, title };
+      });
+      renderCalendar();
+    })
+    .catch(() => renderCalendar());
+}
+
+function saveMeal(daySlot, recipeKey, title) {
+  const wk = getWeekKey(currentWeekOffset);
+  return fetch('../api/meals.php', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ action:'save', week_key:wk, day_slot:daySlot, recipe_key:recipeKey })
+  }).then(r => r.json());
+}
+
+function deleteMeal(slotKey) {
+  const wk = getWeekKey(currentWeekOffset);
+  fetch('../api/meals.php', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ action:'delete', week_key:wk, day_slot:slotKey })
+  })
+  .then(r => r.json())
+  .then(() => {
+    delete weekMeals[slotKey];
+    renderCalendar();
+    showToast('Meal removed');
+  });
+}
+
+// ════════════════════════════════════════════
+//  STATS
+// ════════════════════════════════════════════
+function updateStats() {
+  const mealCount = Object.keys(weekMeals).length;
+  document.getElementById('stat-meals').textContent = mealCount;
+
+  const okFridge = fridgeItems.filter(i => i.status !== 'miss').length;
+  const total    = fridgeItems.length;
+  const pct      = total ? Math.round((okFridge / total) * 100) : 0;
+  document.getElementById('stat-fridge').textContent = pct + '%';
+
+  const pending = shopItems.filter(i => !i.is_checked);
+  const bought  = shopItems.filter(i =>  i.is_checked);
+  const leftToBuy = pending.length;
+
+  document.getElementById('stat-shop').textContent = leftToBuy;
+
+  // Show detail: how many bought vs pending
+  const detail = document.getElementById('stat-shop-detail');
+  if (leftToBuy === 0 && bought.length === 0) {
+    detail.textContent = 'Nothing to buy yet';
+  } else if (leftToBuy === 0) {
+    detail.textContent = `All ${bought.length} items bought ✅`;
+  } else {
+    detail.textContent = bought.length > 0 ? `${bought.length} already bought` : 'Tap to view list';
+  }
+
+  // Group by unique recipes
+  const recipes = [...new Set(pending.map(i => i.recipe_name).filter(Boolean))];
+  if (recipes.length > 0) {
+    detail.textContent = `For: ${recipes.slice(0,2).join(', ')}${recipes.length > 2 ? ` +${recipes.length-2} more` : ''}`;
+  }
+
+  // Cost estimate ¥300 per item
+  const cost = leftToBuy * 300;
+  document.getElementById('stat-cost').textContent = cost > 0 ? `~¥${cost.toLocaleString()}` : '¥0';
+}
+
+// Refresh shopping data every 30 seconds in case user added items on another page
+setInterval(() => {
+  fetch('../api/fridge.php?type=shop')
+    .then(r => r.json())
+    .then(d => { shopItems = d.shop || []; updateStats(); });
+}, 30000);
+
+// ════════════════════════════════════════════
+//  OPEN MEAL MODAL (view recipe)
+// ════════════════════════════════════════════
+function openMealModal(slotKey, recipeKey, title) {
+  currentModalSlotKey = slotKey;
+  const r = RECIPES[recipeKey];
+  if (r) {
+    openModal(recipeKey, slotKey); // pass slotKey so delete button appears
+  } else {
+    // External recipe (TheMealDB) — show title + delete button
+    let html = `<h2>${title}</h2><p style="color:#64748b; margin-top:.5rem;">Recipe details not available locally.</p>`;
+    html += `<div style="margin-top:1.5rem; padding-top:1rem; border-top:1px solid #f1f5f9;">
+      <button onclick="deleteFromModal()" style="
+        width:100%; padding:.75rem; background:#FCEBEB; color:#A32D2D;
+        border:1.5px solid #f7c1c1; border-radius:10px; font-size:.9rem;
+        font-weight:600; font-family:inherit; cursor:pointer;"
+        onmouseover="this.style.background='#f7c1c1'"
+        onmouseout="this.style.background='#FCEBEB'">
+        🗑 Delete this meal from my plan
+      </button>
+    </div>`;
+    document.getElementById('modal-body').innerHTML = html;
+    document.getElementById('modal').classList.add('open');
+    document.body.style.overflow = 'hidden';
+  }
+}
+
+// ════════════════════════════════════════════
+//  AUTO GENERATE WEEK
+// ════════════════════════════════════════════
+async function autoGenerateWeek() {
+  const btn = document.getElementById('btn-autogen');
+
+  // If week has meals, ask to replace
+  const existingMeals = Object.keys(weekMeals).length;
+  if (existingMeals > 0) {
+    if (!confirm(`This week already has ${existingMeals} meal${existingMeals>1?'s':''} planned.\nReplace them all with a new auto-generated plan?`)) return;
+  }
+
+  // Show loading overlay on calendar
+  btn.textContent = '⏳ Generating...';
+  btn.disabled = true;
+  showGeneratingOverlay(true);
+
+  try {
+    // Step 1 — get fridge ingredients
+    showGeneratingOverlay(true, '🔍 Checking your fridge...');
+    const fridgeRes = await fetch('../api/fridge.php?type=fridge').then(r => r.json());
+    const fridge    = fridgeRes.fridge || [];
+    const available = fridge
+      .filter(i => i.status !== 'miss')
+      .map(i => i.name.toLowerCase().replace(/\s*\(.*\)/, '').trim());
+
+    // Step 2 — search TheMealDB
+    showGeneratingOverlay(true, '🌍 Finding recipes for your fridge...');
+    const uniqueMeals = new Map();
+    const searchTerms = available.length > 0
+      ? available.slice(0, 5)
+      : ['chicken', 'pasta', 'beef', 'vegetable', 'fish'];
+
+    await Promise.all(searchTerms.map(ing =>
+      fetch(`https://www.themealdb.com/api/json/v1/1/filter.php?i=${encodeURIComponent(ing)}`)
+        .then(r => r.json())
+        .then(d => (d.meals || []).forEach(m => {
+          if (!uniqueMeals.has(m.idMeal)) uniqueMeals.set(m.idMeal, m.strMeal);
+        }))
+        .catch(() => {})
+    ));
+
+    // Fallback popular meals
+    const fallback = await fetch('https://www.themealdb.com/api/json/v1/1/filter.php?c=Chicken')
+      .then(r => r.json()).catch(() => ({ meals: [] }));
+    (fallback.meals || []).slice(0, 10).forEach(m => {
+      if (!uniqueMeals.has(m.idMeal)) uniqueMeals.set(m.idMeal, m.strMeal);
+    });
+
+    const mealPool = [...uniqueMeals.entries()];
+
+    if (mealPool.length < 5) {
+      showToast('Not enough recipes found. Add more ingredients to your fridge!');
+      showGeneratingOverlay(false);
+      btn.textContent = '✨ Auto-generate week';
+      btn.disabled = false;
+      return;
+    }
+
+    // Step 3 — shuffle and assign
+    showGeneratingOverlay(true, '✨ Building your perfect week...');
+    const shuffled = mealPool.sort(() => Math.random() - 0.5);
+    const slots    = [];
+    DAYS.forEach(day => SLOTS.forEach(slot => slots.push(`${day}-${slot}`)));
+    weekMeals = {};
+
+    const assignments = slots.map((slot, i) => {
+      const [id, name] = shuffled[i % shuffled.length];
+      const key = name.toLowerCase().replace(/[^a-z0-9]+/g,'_').substring(0,50);
+      return { slot, key, name }; // name is already proper title from TheMealDB
+    });
+
+    // Step 4 — save to database
+    showGeneratingOverlay(true, '💾 Saving your meal plan...');
+    const wk = getWeekKey(currentWeekOffset);
+    await Promise.all(assignments.map(a =>
+      fetch('../api/meals.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action:'save', week_key:wk, day_slot:a.slot, recipe_key:a.key })
+      }).then(r => r.json())
+    ));
+
+    // Step 5 — render with animation
+    assignments.forEach(a => {
+      weekMeals[a.slot] = { recipe_key: a.key, title: a.name };
+    });
+
+    showGeneratingOverlay(false);
+    renderCalendar();
+    updateStats();
+
+    // Animate each card popping in
+    document.querySelectorAll('.meal-card').forEach((card, i) => {
+      card.style.opacity = '0';
+      card.style.transform = 'scale(0.8)';
+      setTimeout(() => {
+        card.style.transition = 'all .3s cubic-bezier(.175,.885,.32,1.275)';
+        card.style.opacity = '1';
+        card.style.transform = 'scale(1)';
+      }, i * 60);
+    });
+
+    showToast(`✅ ${assignments.length} meals planned for the week!`);
+
+  } catch (err) {
+    showToast('Something went wrong. Check your connection.');
+    console.error(err);
+    showGeneratingOverlay(false);
+  }
+
+  btn.textContent = '✨ Auto-generate week';
+  btn.disabled = false;
+}
+
+function showGeneratingOverlay(show, message = '') {
+  let overlay = document.getElementById('gen-overlay');
+  if (!overlay) {
+    overlay = document.createElement('div');
+    overlay.id = 'gen-overlay';
+    overlay.style.cssText = `
+      position:fixed; inset:0; background:rgba(28,58,43,.6);
+      z-index:200; display:flex; align-items:center; justify-content:center;
+      flex-direction:column; gap:1rem;
+    `;
+    overlay.innerHTML = `
+      <div style="background:white; border-radius:20px; padding:2rem 3rem; text-align:center; max-width:320px;">
+        <div style="font-size:2.5rem; margin-bottom:.8rem;">🍽️</div>
+        <div id="gen-msg" style="font-family:'Fraunces',serif; font-size:1.1rem; color:#1C3A2B; margin-bottom:.5rem;">Building your week...</div>
+        <div style="font-size:.82rem; color:#6B7280;">Sit back and relax!</div>
+        <div style="margin-top:1.2rem; height:4px; background:#f1f5f9; border-radius:2px; overflow:hidden;">
+          <div id="gen-bar" style="height:100%; background:#E8956D; border-radius:2px; width:0%; transition:width .4s ease;"></div>
+        </div>
+      </div>`;
+    document.body.appendChild(overlay);
+  }
+
+  if (show) {
+    overlay.style.display = 'flex';
+    if (message) document.getElementById('gen-msg').textContent = message;
+    const bar = document.getElementById('gen-bar');
+    const steps = ['🔍 Checking your fridge...', '🌍 Finding recipes...', '✨ Building your week...', '💾 Saving your plan...'];
+    const idx = steps.indexOf(message);
+    if (bar && idx >= 0) bar.style.width = ((idx + 1) / steps.length * 100) + '%';
+  } else {
+    overlay.style.display = 'none';
+  }
+}
+
+// ── INIT ─────────────────────────────────────
+window.addEventListener('DOMContentLoaded', () => {
+  renderWeekLabel();
+  renderCalendar();
+  loadMeals();
+
+  // Load fridge + shop for stats
+  Promise.all([
+    fetch('../api/fridge.php?type=fridge').then(r=>r.json()),
+    fetch('../api/fridge.php?type=shop').then(r=>r.json())
+  ]).then(([fd, sd]) => {
+    fridgeItems = fd.fridge || [];
+    shopItems   = sd.shop   || [];
+    updateStats();
+  });
+});
+</script>
+<script src="scroll-effects.js"></script>
+</body>
+</html>

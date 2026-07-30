@@ -1,0 +1,28 @@
+/* Shared scroll and interaction effects */
+html { scroll-behavior: smooth; }
+body { overflow-x: hidden; }
+
+.reveal-on-scroll {
+  opacity: 0;
+  transform: translateY(38px);
+  transition: opacity .75s cubic-bezier(.2,.7,.2,1), transform .75s cubic-bezier(.2,.7,.2,1);
+  transition-delay: var(--reveal-delay, 0ms);
+  will-change: opacity, transform;
+}
+.reveal-on-scroll.reveal-left { transform: translateX(-42px); }
+.reveal-on-scroll.reveal-right { transform: translateX(42px); }
+.reveal-on-scroll.is-visible { opacity: 1; transform: translate(0,0); }
+
+.hover-lift { transition: transform .3s ease, box-shadow .3s ease; }
+.hover-lift:hover { transform: translateY(-7px); box-shadow: 0 24px 55px rgba(20,54,38,.15); }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .reveal-on-scroll,
+  .reveal-on-scroll.reveal-left,
+  .reveal-on-scroll.reveal-right {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}

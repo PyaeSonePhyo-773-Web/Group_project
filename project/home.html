@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+
+<html lang="ja">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Fridge Chef</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="style.css" rel="stylesheet"/>
+<link href="scroll-effects.css" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@300;400;600;700&amp;family=Poppins:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<script src="lang.js"></script>
+<style>
+    /* ── Login Modal Overlay ── */
+    #login-modal {
+      display: none;
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      background: rgba(0,0,0,0.5);
+      z-index: 999;
+    }
+
+    .login-box {
+      background: white;
+      max-width: 420px;
+      margin: 100px auto;
+      padding: 40px;
+      border-radius: 16px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.2);
+      font-family: 'Poppins', sans-serif;
+    }
+
+    .login-box h2 {
+      margin: 0 0 8px;
+      font-size: 1.6rem;
+    }
+
+    .login-box p.subtitle {
+      color: #888;
+      margin: 0 0 24px;
+      font-size: 0.9rem;
+    }
+
+    .login-box input {
+      width: 100%;
+      padding: 12px 14px;
+      margin: 6px 0;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      font-family: 'Poppins', sans-serif;
+      box-sizing: border-box;
+    }
+
+    .login-box input:focus {
+      outline: none;
+      border-color: #4CAF50;
+    }
+
+    #login-error {
+      color: #e53935;
+      font-size: 0.85rem;
+      margin: 6px 0;
+      display: none;
+    }
+
+    .login-box .btn-login {
+      width: 100%;
+      padding: 13px;
+      background: #4CAF50;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-family: 'Poppins', sans-serif;
+      font-weight: 600;
+      cursor: pointer;
+      margin-top: 12px;
+    }
+
+    .login-box .btn-login:hover { background: #43a047; }
+
+    .login-box .btn-cancel {
+      width: 100%;
+      padding: 11px;
+      background: #f0f0f0;
+      color: #555;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      font-family: 'Poppins', sans-serif;
+      cursor: pointer;
+      margin-top: 8px;
+    }
+
+    .login-box .btn-cancel:hover { background: #e0e0e0; }
+
+    .login-box .switch-mode {
+      text-align: center;
+      margin-top: 16px;
+      font-size: 0.85rem;
+      color: #888;
+    }
+
+    .login-box .switch-mode a {
+      color: #4CAF50;
+      cursor: pointer;
+      font-weight: 600;
+      text-decoration: none;
+    }
+
+    /* logged-in state for nav button */
+    .nav-btn.logged-in {
+      background: #e8f5e9;
+      color: #2e7d32;
+    }
+  </style>
+</head>
+<body>
+<nav>
+<div class="logo">
+        Fridge<span>Chef</span>
+</div>
+<div class="hamburger" onclick="toggleMenu()">
+        ☰
+    </div>
+<ul class="nav-links" id="navLinks">
+<li class="active"><a href="#">ホーム</a></li>
+<li><a href="receipe.html">レシピ</a></li>
+<li><a href="meal-plan.html">食事プラン</a></li>
+<li><a href="shopping_list.html">買い物リスト</a></li>
+</ul>
+<button class="nav-btn" id="nav-login-btn" onclick="openLogin()">ログイン</button>
+</nav>
+<section class="hero">
+<video autoplay="" class="hero-video" loop="" muted="" playsinline="" poster="" preload="metadata">
+<source src="images/cook.mp4" type="video/mp4"/>
+</video>
+<div class="hero-overlay"></div>
+<div class="hero-glow"></div>
+<div class="hero-content">
+<div class="eyebrow"><span class="eyebrow-dot"></span> 賢く料理して、食材の無駄を減らそう</div>
+<h1>今ある食材を <span>美味しい一皿に。</span></h1>
+<p class="hero-copy">FridgeChefなら、冷蔵庫にある食材からレシピを見つけ、1週間の献立を立て、買い物リストまでまとめて管理できます。</p>
+<div class="hero-buttons">
+<a href="receipe.html"><button class="primary-btn">レシピを見る →</button></a>
+<a href="meal-plan.html"><button class="secondary-btn">今週の献立を作る</button></a>
+</div>
+<div class="hero-metrics">
+<div class="metric"><strong>3ステップ</strong><span>冷蔵庫から食卓まで</span></div>
+<div class="metric"><strong>ひとつの場所で</strong><span>食事計画をまとめて管理</span></div>
+<div class="metric"><strong>無駄を減らす</strong><span>食材をもっと有効活用</span></div>
+</div>
+</div>
+<div class="scroll-indicator"><span>スクロールして見る</span><span class="scroll-line"></span></div>
+</section>
+<main>
+<section class="home-section">
+<div class="section-heading reveal-on-scroll">
+<span class="section-kicker">使い方</span>
+<h2>毎日の料理を、もっとシンプルに。</h2>
+<p>難しい設定は必要ありません。冷蔵庫の食材を追加し、料理を選ぶだけ。あとはFridgeChefが整理します。</p>
+</div>
+<div class="process-grid">
+<article class="process-card hover-lift reveal-on-scroll" data-step="01"><div class="card-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21c3.4-3.5 5.8-7.4 6.2-10.1.3-2.3-1.4-4.1-3.7-3.8-2.8.4-6.8 2.8-9.9 5.3C3 14.4 3.3 17 5.2 18.5c2.2 1.7 4.6 1.5 6.8 2.5Z"/><path d="M14.8 7.4c.1-2.1 1.2-3.6 3.4-4.4M14.2 7.2c-1.6-1.6-3.4-2.2-5.4-1.7"/></svg></div><h3>食材を追加</h3><p>在庫、残りわずかな食材、先に使うべき食材をひと目で確認できます。</p></article>
+<article class="process-card hover-lift reveal-on-scroll" data-step="02"><div class="card-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10h16c-.5 6-3.2 9-8 9s-7.5-3-8-9Z"/><path d="M6 6h12M8 3v3m4-3v3m4-3v3M7 21h10"/></svg></div><h3>レシピを見つける</h3><p>キッチンにある食材に合った、実用的な料理アイデアを見つけられます。</p></article>
+<article class="process-card hover-lift reveal-on-scroll" data-step="03"><div class="card-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M8 14h2m4 0h2m-8 4h2m4 0h2"/></svg></div><h3>1週間を計画</h3><p>レシピを週間プランに追加し、不足している食材を買い物リストにまとめます。</p></article>
+</div>
+</section>
+<section class="home-section">
+<div class="section-heading reveal-on-scroll"><span class="section-kicker">毎日の暮らしのために</span><h2>小さな工夫で、毎日をもっと便利に。</h2></div>
+<div class="feature-grid">
+<article class="feature-card hover-lift reveal-on-scroll"><div class="card-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg></div><h3>食材マッチング</h3><p>今ある食材で作れる料理をすぐに確認できます。</p></article>
+<article class="feature-card hover-lift reveal-on-scroll"><div class="card-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Z"/><path d="M9 8h6m-6 4h6m-6 4h4"/></svg></div><h3>スマートな買い物</h3><p>不足食材を整理し、買い物中に購入済みとしてチェックできます。</p></article>
+<article class="feature-card hover-lift reveal-on-scroll"><div class="card-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9S14.5 18.3 12 21c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3Z"/></svg></div><h3>言語サポート</h3><p>使いやすい言語に切り替えられます。</p></article>
+</div>
+</section>
+<section class="cta reveal-on-scroll">
+<h2>今ある食材で、今日の一品を作りましょう。</h2>
+<p>冷蔵庫の食材からレシピを見つけ、無理なく続けられる1週間の献立を作りましょう。</p>
+<a href="receipe.html"><button class="primary-btn">冷蔵庫から始める →</button></a>
+</section>
+</main>
+<!-- ════════════ FOOTER ════════════ -->
+<footer>
+<div class="footer-logo">Fridge<span>Chef</span></div>
+<div class="footer-copy">© 2026 FridgeChef. All rights reserved.</div>
+</footer>
+<!-- ════════════ LOGIN MODAL ════════════ -->
+<div id="login-modal">
+<div class="login-box">
+<!-- LOGIN FORM -->
+<div id="form-login">
+<h2>おかえりなさい 👋</h2>
+<p class="subtitle">FridgeChefアカウントにログイン</p>
+<p id="login-error"></p>
+<input id="login-email" placeholder="メールアドレス" type="email"/>
+<input id="login-password" placeholder="パスワード" type="password"/>
+<button class="btn-login" onclick="submitLogin()">ログイン</button>
+<button class="btn-cancel" onclick="closeLogin()">キャンセル</button>
+<div class="switch-mode">
+          アカウントをお持ちでない方 <a onclick="showRegister()">新規登録</a>
+</div>
+</div>
+<!-- REGISTER FORM -->
+<div id="form-register" style="display:none;">
+<h2>アカウントを作成 🍳</h2>
+<p class="subtitle">FridgeChefを無料で始めましょう</p>
+<p id="register-error" style="color:#e53935; font-size:0.85rem; display:none;"></p>
+<input id="reg-name" placeholder="お名前" type="text"/>
+<input id="reg-email" placeholder="メールアドレス" type="email"/>
+<input id="reg-password" placeholder="パスワード（6文字以上）" type="password"/>
+<button class="btn-login" onclick="submitRegister()">アカウントを作成</button>
+<button class="btn-cancel" onclick="closeLogin()">キャンセル</button>
+<div class="switch-mode">
+          すでにアカウントをお持ちですか？ <a onclick="showLogin()">ログイン</a>
+</div>
+</div>
+</div>
+</div>
+<script>
+    // ── Open / Close modal ──────────────────────────────────
+    function openLogin() {
+      showLogin();
+      document.getElementById('login-modal').style.display = 'block';
+    }
+
+    function closeLogin() {
+      document.getElementById('login-modal').style.display = 'none';
+    }
+
+    function showRegister() {
+      document.getElementById('form-login').style.display = 'none';
+      document.getElementById('form-register').style.display = 'block';
+    }
+
+    function showLogin() {
+      document.getElementById('form-login').style.display = 'block';
+      document.getElementById('form-register').style.display = 'none';
+    }
+
+    // Close modal only if already logged in (clicking outside won't skip login)
+    document.getElementById('login-modal').addEventListener('click', function(e) {
+      const btn = document.getElementById('nav-login-btn');
+      if (e.target === this && btn.classList.contains('logged-in')) closeLogin();
+    });
+
+    // ── LOGIN ───────────────────────────────────────────────
+    function submitLogin() {
+      const email    = document.getElementById('login-email').value.trim();
+      const password = document.getElementById('login-password').value;
+      const errEl    = document.getElementById('login-error');
+
+      errEl.style.display = 'none';
+
+      if (!email || !password) {
+        errEl.textContent = 'すべての項目を入力してください。';
+        errEl.style.display = 'block';
+        return;
+      }
+
+      fetch('../api/auth.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'login', email, password })
+      })
+      .then(r => r.json())
+      .then(data => {
+        if (data.success) {
+          // Update nav button to show user name
+          const btn = document.getElementById('nav-login-btn');
+          btn.textContent = '👤 ' + data.user.name;
+          btn.classList.add('logged-in');
+          btn.onclick = submitLogout;
+
+          closeLogin();
+          // Redirect to meal plan
+          window.location.reload();
+        } else {
+          errEl.textContent = data.error || 'ログインに失敗しました。';
+          errEl.style.display = 'block';
+        }
+      })
+      .catch(() => {
+        errEl.textContent = 'サーバーに接続できません。XAMPPが起動しているか確認してください。';
+        errEl.style.display = 'block';
+      });
+    }
+
+    // ── REGISTER ────────────────────────────────────────────
+    function submitRegister() {
+      const name     = document.getElementById('reg-name').value.trim();
+      const email    = document.getElementById('reg-email').value.trim();
+      const password = document.getElementById('reg-password').value;
+      const errEl    = document.getElementById('register-error');
+
+      errEl.style.display = 'none';
+
+      if (!name || !email || !password) {
+        errEl.textContent = 'すべての項目を入力してください。';
+        errEl.style.display = 'block';
+        return;
+      }
+
+      fetch('../api/auth.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'register', name, email, password })
+      })
+      .then(r => r.json())
+      .then(data => {
+        if (data.success) {
+          const btn = document.getElementById('nav-login-btn');
+          btn.textContent = '👤 ' + data.user.name;
+          btn.classList.add('logged-in');
+          btn.onclick = submitLogout;
+
+          closeLogin();
+          window.location.reload();
+        } else {
+          errEl.textContent = data.error || '登録に失敗しました。';
+          errEl.style.display = 'block';
+        }
+      })
+      .catch(() => {
+        errEl.textContent = 'サーバーに接続できません。XAMPPが起動しているか確認してください。';
+        errEl.style.display = 'block';
+      });
+    }
+
+    // ── LOGOUT ──────────────────────────────────────────────
+    function submitLogout() {
+      fetch('../api/auth.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'logout' })
+      })
+      .then(() => {
+        const btn = document.getElementById('nav-login-btn');
+        btn.textContent = 'Login';
+        btn.classList.remove('logged-in');
+        btn.onclick = openLogin;
+      });
+    }
+
+    // ── CHECK LOGIN ON PAGE LOAD ─────────────────────────────
+    // Show login modal automatically if not logged in
+    fetch('../api/auth.php?action=me')
+      .then(r => r.json())
+      .then(data => {
+        if (data.user) {
+          // Already logged in — show their name in nav
+          const btn = document.getElementById('nav-login-btn');
+          btn.textContent = '👤 ' + data.user.name;
+          btn.classList.add('logged-in');
+          btn.onclick = submitLogout;
+        } else {
+          // Not logged in — show login modal immediately
+          openLogin();
+        }
+      })
+      .catch(() => {
+        // Can't reach server or not logged in — show login modal
+        openLogin();
+      });
+
+      function toggleMenu() {
+    document.getElementById("navLinks").classList.toggle("show");
+}
+  </script>
+<script src="scroll-effects.js"></script>
+</body>
+</html>
