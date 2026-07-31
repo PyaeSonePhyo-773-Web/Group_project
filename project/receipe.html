@@ -969,20 +969,80 @@ function guessEmoji() {
 // ═══════════════════════════════════════════════
 //  SEARCH — TheMealDB
 // ═══════════════════════════════════════════════
+const MEALDB_JA_TERMS = {
+  '鶏肉': 'chicken',
+  '鶏': 'chicken',
+  'チキン': 'chicken',
+  '牛肉': 'beef',
+  '牛': 'beef',
+  '豚肉': 'pork',
+  '豚': 'pork',
+  'ひき肉': 'minced meat',
+  '魚': 'fish',
+  '鮭': 'salmon',
+  'サーモン': 'salmon',
+  'まぐろ': 'tuna',
+  'マグロ': 'tuna',
+  '海老': 'prawn',
+  'えび': 'prawn',
+  'エビ': 'prawn',
+  '卵': 'egg',
+  'たまご': 'egg',
+  '玉ねぎ': 'onion',
+  'たまねぎ': 'onion',
+  'じゃがいも': 'potato',
+  'ジャガイモ': 'potato',
+  'にんじん': 'carrot',
+  '人参': 'carrot',
+  'トマト': 'tomato',
+  'きのこ': 'mushroom',
+  'キノコ': 'mushroom',
+  '豆腐': 'tofu',
+  '米': 'rice',
+  'ご飯': 'rice',
+  'パスタ': 'pasta',
+  'スパゲッティ': 'spaghetti',
+  'うどん': 'noodle',
+  'ラーメン': 'noodle',
+  'カレー': 'curry',
+  '寿司': 'sushi',
+  'すし': 'sushi',
+  'スープ': 'soup',
+  'サラダ': 'salad',
+  'パン': 'bread',
+  'チーズ': 'cheese',
+  '牛乳': 'milk'
+};
+
+function mealDbQuery(value) {
+  const query = String(value || '').trim();
+  if (!query) return '';
+  if (MEALDB_JA_TERMS[query]) return MEALDB_JA_TERMS[query];
+
+  // Also support fridge entries such as "鶏肉 500g" without changing
+  // ordinary English queries.
+  const match = Object.keys(MEALDB_JA_TERMS)
+    .sort((a, b) => b.length - a.length)
+    .find(term => query.includes(term));
+  return match ? MEALDB_JA_TERMS[match] : query;
+}
+
 function searchByName() {
   const q = document.getElementById('search-input').value.trim();
-  if (!q) { showToast('Please type a recipe name to search'); return; }
+  if (!q) { showToast(getLang() === 'jp' ? 'レシピ名または食材名を入力してください' : 'Please type a recipe name to search'); return; }
+  const apiQuery = mealDbQuery(q);
 
   showLoading();
-  document.getElementById('search-hint').textContent = `Searching for "${q}"...`;
+  document.getElementById('search-hint').textContent =
+    getLang() === 'jp' ? `「${q}」を検索しています…` : `Searching for "${q}"...`;
 
-  fetch(`${MEALDB}/search.php?s=${encodeURIComponent(q)}`)
+  fetch(`${MEALDB}/search.php?s=${encodeURIComponent(apiQuery)}`)
     .then(r => r.json())
     .then(d => {
       const meals = d.meals || [];
       if (!meals.length) {
         // Try ingredient search as fallback
-        return fetch(`${MEALDB}/filter.php?i=${encodeURIComponent(q)}`)
+        return fetch(`${MEALDB}/filter.php?i=${encodeURIComponent(apiQuery)}`)
           .then(r => r.json())
           .then(d2 => {
             const ids = (d2.meals || []).slice(0, 12);
@@ -994,7 +1054,9 @@ function searchByName() {
           });
       }
       renderCards(meals, null, q);
-      document.getElementById('search-hint').textContent = `Found ${meals.length} recipe(s) for "${q}"`;
+      document.getElementById('search-hint').textContent = getLang() === 'jp'
+        ? `「${q}」のレシピが${meals.length}件見つかりました`
+        : `Found ${meals.length} recipe(s) for "${q}"`;
     })
     .catch(() => {
       showToast('Could not reach TheMealDB. Check your internet connection.');
@@ -1005,7 +1067,7 @@ function searchByName() {
 function matchMyFridge() {
   const available = fridgeItems
     .filter(i => i.status !== 'miss')
-    .map(i => i.name.toLowerCase().replace(/\s*\(.*\)/, '').trim());
+    .map(i => mealDbQuery(i.name.toLowerCase().replace(/\s*\(.*\)/, '').trim()));
 
   if (!available.length) {
     showToast('Add ingredients to your fridge first! 🛒');
